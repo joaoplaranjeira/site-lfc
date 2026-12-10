@@ -365,10 +365,21 @@ body[data-design-mode="christmas"] { overflow: hidden; }
 .christmas-journey-map .christmas-icon { border-color: rgba(232,197,117,.34); color: var(--christmas-gold); }
 .christmas-journey-map h2 { margin: 0 0 7px; color: #fff; font-size: clamp(1.25rem, 2vw, 1.65rem); }
 .christmas-journey-map p { max-width: 360px; margin: 0; color: rgba(255,255,255,.48); font-size: 11px; line-height: 1.65; }
-.christmas-raffle-prize { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
-.christmas-raffle-prize-image { display: block; width: auto; max-width: 100%; max-height: 12rem; object-fit: contain; }
-.christmas-raffle-prize .christmas-raffle-prize-image { width: 3.25rem; height: 3.25rem; }
-.christmas-draw-winners .christmas-raffle-prize-image { margin-top: 1rem; }
+.christmas-raffle-prize { display: flex; align-items: center; gap: .9rem; margin-top: .85rem; }
+.christmas-raffle-prize-image {
+  display: block;
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  border: 1px solid rgba(232,197,117,.52);
+  border-radius: 35%;
+  background: radial-gradient(circle at 35% 20%, #245044, #102720 75%);
+  object-fit: cover;
+  object-position: center 42%;
+  box-shadow: 0 0 0 3px rgba(232,197,117,.08), 0 10px 24px rgba(0,0,0,.26);
+}
+.christmas-raffle-prize .christmas-raffle-prize-image { width: clamp(3.75rem, 11vw, 4.75rem); flex: 0 0 auto; }
+.christmas-raffle-prize p { color: #f5faf8; font-weight: 600; }
+.christmas-draw-winners .christmas-raffle-prize-image { width: min(100%, 12rem); align-self: center; margin: 1.25rem 0 .25rem; }
 .christmas-wish-pages { position: absolute; z-index: 4; inset: auto 1rem 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; color: #fff; font-size: .75rem; }
 .christmas-wish-pages button { padding: .45rem .75rem; border: 1px solid rgba(232,197,117,.35); border-radius: .4rem; background: #102a22; }
 .christmas-wish-pages button:disabled { opacity: .45; }
