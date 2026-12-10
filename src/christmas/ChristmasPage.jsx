@@ -470,7 +470,7 @@ function ParticipationPanel({ stage, setStage, participant, setParticipant, onCr
   );
 }
 
-function Milestone({ name, onClose }) {
+function Milestone({ onClose }) {
   return (
     <section className="christmas-milestone" role="dialog" aria-modal="true" aria-labelledby="milestone-title">
       <div className="christmas-milestone-particles" aria-hidden="true">
@@ -478,12 +478,12 @@ function Milestone({ name, onClose }) {
       </div>
       <div className="christmas-milestone-content">
         <img src="/images/leca.png" alt="Símbolo do Leça Futebol Clube" />
-        <p>{name || 'Leceiro'}, acendeste a luz que nos trouxe até aqui.</p>
+        <p>As luzes do Leça completaram os votos de Natal.</p>
         <strong className="christmas-year">1912</strong>
         <h2 id="milestone-title">O ano em que começou<br />a nossa luz.</h2>
         <div className="christmas-founder-line"><span /><i>114 anos de paixão leceira</i><span /></div>
         <p className="christmas-milestone-message">1.912 não é o limite. <strong>É o começo.</strong></p>
-        <button type="button" onClick={onClose}>Ver a minha luz <span>→</span></button>
+        <button type="button" onClick={onClose}>Ver as luzes <span>→</span></button>
       </div>
     </section>
   );
@@ -634,7 +634,6 @@ function WishWall({ participant, completed, onComplete, assigned, active, access
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [wish, setWish] = useState('');
-  const [inserted, setInserted] = useState(false);
   const [selectedWish, setSelectedWish] = useState(null);
   const ownWishId = participant.progress?.steps?.wish?.data?.wishId;
   const finalized = participant.participantStatus === 'Finalized';
@@ -675,7 +674,6 @@ function WishWall({ participant, completed, onComplete, assigned, active, access
     if (completed || !wish.trim()) return;
     if (await onComplete(wish.trim())) {
       setWish('');
-      setInserted(true);
       setPage(1);
     }
   }
@@ -688,11 +686,12 @@ function WishWall({ participant, completed, onComplete, assigned, active, access
         <p>Escreve algo para o Clube, para a vila ou para alguém que caminha contigo.</p>
         <form onSubmit={submitWish}>
           <label className="sr-only" htmlFor="wish-text">O teu desejo</label>
-          <textarea id="wish-text" maxLength={wishLimit} value={wish} onChange={(event) => setWish(event.target.value)} placeholder="Em 2027, desejo que…" disabled={completed || busy || !canWrite} />
+          <textarea id="wish-text" maxLength={wishLimit} value={wish} onChange={(event) => setWish(event.target.value)} placeholder="Em 2027, desejo que…" disabled={completed || busy || !canWrite} aria-describedby={submissionError ? 'wish-rules wish-error' : 'wish-rules'} />
+          <p id="wish-rules" className="christmas-form-notice">O mural aceita referências ao Leça Futebol Clube. Se mencionares cores, usa branco e verde.</p>
           <div className="christmas-wish-meta"><span>{wish.length}/{wishLimit}</span><strong>✦ Em nome de {participant.name}</strong></div>
           <button className="christmas-primary-button" type="submit" disabled={completed || busy || !canWrite || !wish.trim()}>{completed ? 'Desejo entregue ✓' : busy ? 'A guardar…' : 'Entregar ao céu'} {!completed && <span>↑</span>}</button>
-          {inserted && <p className="christmas-form-notice" role="status">{finalized ? 'O teu desejo aparece no céu depois de aprovado.' : 'Desejo guardado. Finaliza a participação para registar a tua estrela. O desejo aparece no céu depois de aprovado.'}</p>}
-          {submissionError && <p className="christmas-form-notice" role="alert">{submissionError}</p>}
+          {completed && <p className="christmas-form-notice" role="status">{ownIndex >= 0 ? 'O teu desejo está destacado nesta página do mural.' : finalized ? 'O teu desejo fica visível no mural após aprovação.' : 'Desejo guardado. Finaliza a participação para entrar no sorteio. O desejo fica visível no mural após aprovação.'}</p>}
+          {submissionError && <p id="wish-error" className="christmas-form-notice" role="alert">{submissionError}</p>}
         </form>
       </div>
       <div className="christmas-wish-sky" aria-label="Desejos da comunidade">
@@ -714,6 +713,7 @@ function WishWall({ participant, completed, onComplete, assigned, active, access
             <span aria-hidden="true">✦</span>
             <p>“{selectedEntry.text}”</p>
             {selectedEntry.displayName && <small>— {selectedEntry.displayName}</small>}
+            {selectedEntry.isDecorative && <small>Estrela decorativa</small>}
           </article>
         )}
       </div>
@@ -943,6 +943,7 @@ export default function ChristmasPage() {
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const touchStartX = useRef(null);
+  const previousVisualTotal = useRef(null);
   const access = grant?.accessToken;
 
   const participant = participation ?? draft;
@@ -1095,6 +1096,15 @@ export default function ChristmasPage() {
     }
   }, [campaign, canWrite, finalized]);
 
+  useEffect(() => {
+    if (!campaign) return;
+    const previous = previousVisualTotal.current;
+    previousVisualTotal.current = lightCount;
+    if (activeSlide === 1 && previous !== null && previous < foundation && milestone) {
+      setShowMilestone(true);
+    }
+  }, [campaign, activeSlide, lightCount, foundation, milestone]);
+
   async function perform(action) {
     if (writing.current) return false;
     writing.current = true;
@@ -1157,7 +1167,6 @@ export default function ChristmasPage() {
       setParticipation(value);
       if (step === 'light') {
         setStage('closed');
-        if (entryNumber(value, 'light') === foundation) setShowMilestone(true);
       }
       setRefresh((current) => current + 1);
     });
@@ -1307,7 +1316,7 @@ export default function ChristmasPage() {
 
       {error && stage === 'closed' && activeSlide < 2 && <p className="christmas-raffle-notice" role="alert">{error}</p>}
       <ParticipationPanel stage={stage} setStage={setStage} participant={participant} setParticipant={setDraft} busy={busy} error={error} onCreate={createParticipant} onLight={() => saveStep('light', {})} />
-      {showMilestone && <Milestone name={participant.name} onClose={() => { setShowMilestone(false); document.querySelector('.christmas-village-scene')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} />}
+      {showMilestone && <Milestone onClose={() => { setShowMilestone(false); document.querySelector('.christmas-village-scene')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} />}
     </main>
   );
 }
