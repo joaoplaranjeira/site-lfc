@@ -365,6 +365,15 @@ body[data-design-mode="christmas"] { overflow: hidden; }
 .christmas-journey-map .christmas-icon { border-color: rgba(232,197,117,.34); color: var(--christmas-gold); }
 .christmas-journey-map h2 { margin: 0 0 7px; color: #fff; font-size: clamp(1.25rem, 2vw, 1.65rem); }
 .christmas-journey-map p { max-width: 360px; margin: 0; color: rgba(255,255,255,.48); font-size: 11px; line-height: 1.65; }
+.christmas-raffle-prize { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
+.christmas-raffle-prize-image { display: block; width: auto; max-width: 100%; max-height: 12rem; object-fit: contain; }
+.christmas-raffle-prize .christmas-raffle-prize-image { width: 3.25rem; height: 3.25rem; }
+.christmas-draw-winners .christmas-raffle-prize-image { margin-top: 1rem; }
+.christmas-wish-pages { position: absolute; z-index: 4; inset: auto 1rem 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; color: #fff; font-size: .75rem; }
+.christmas-wish-pages button { padding: .45rem .75rem; border: 1px solid rgba(232,197,117,.35); border-radius: .4rem; background: #102a22; }
+.christmas-wish-pages button:disabled { opacity: .45; }
+.christmas-raffle-status { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; max-width: 34rem; padding: 2rem; }
+.christmas-raffle-notice { position: fixed; z-index: 12; inset: auto 1rem 6rem; width: min(32rem, calc(100% - 2rem)); margin: 0 auto; padding: .75rem 1rem; border: 1px solid rgba(232,197,117,.35); border-radius: .5rem; color: #fff; background: #102a22; text-align: center; }
 
 .christmas-text-button { padding: 0; border: 0; color: rgba(255,255,255,.72); font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 5px; background: none; cursor: pointer; }
 .christmas-text-button span { margin-left: 8px; color: var(--christmas-gold); }

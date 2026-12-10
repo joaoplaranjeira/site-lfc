@@ -1,30 +1,53 @@
 import { useEffect, useRef, useState } from 'react';
 import './christmas.css';
 
-const STARTING_LIGHTS = 100;
+import { raffleApi, raffleErrorMessage, readRaffleSession, saveRaffleSession } from './raffleApi';
+
 const FOUNDATION_LIGHTS = 1912;
 const MAX_LIGHTS = 2026;
 const CLUB_LIGHT_POINTS = 1088;
-const CHRISTMAS_ACCESS_API_BASE = 'https://otw-clevvo-api-authentication-67bd3c9de3ba.herokuapp.com';
-const CHRISTMAS_ACCESS_CONTEXT_TYPE = 'InvestorRoom';
-const CHRISTMAS_ACCESS_CONTEXT_ID = '5';
-const CHRISTMAS_ACCESS_SESSION_KEY = `investor_room_access_granted_${CHRISTMAS_ACCESS_CONTEXT_ID}`;
+const slideLabels = ['Início', 'Acender', 'Postal', 'Desejo', 'Conclusão'];
+const slideHashes = ['inicio', 'acender', 'postal', 'desejos', 'conclusao'];
 
-const CHRISTMAS_ACCESS_ERRORS = {
-  'invalid access code': 'Código inválido. Por favor, tenta novamente.',
-  'código de acesso inválido': 'Código inválido. Por favor, tenta novamente.',
-  'código de acesso revogado': 'Este código foi revogado e já não pode ser utilizado.',
-  'código de acesso expirado': 'Este código expirou e já não é válido.',
-  'código de acesso atingiu o limite de utilizações': 'Este código já atingiu o número máximo de utilizações.',
-  'código de acesso inválido para este contexto': 'Código inválido. Por favor, tenta novamente.'
-};
+function entryNumber(participation, series) {
+  return participation?.entries?.find((entry) => entry.series === series)?.number;
+}
 
-const INITIAL_WISHES = [
-  { text: 'Que nunca nos falte força para acreditar.', author: 'Um leceiro' },
-  { text: 'Mais domingos juntos, na bancada e em família.', author: 'Família Martins' },
-  { text: 'Que 2027 traga alegria a toda a nossa vila.', author: 'Anónimo' },
-  { text: 'Leça hoje, amanhã e sempre.', author: 'Sócio n.º 1842' }
-];
+function formatDate(value, timeZone) {
+  if (!value) return '';
+  return new Intl.DateTimeFormat('pt-PT', {
+    dateStyle: 'long', timeStyle: 'short', timeZone: timeZone || 'Europe/Lisbon'
+  }).format(new Date(value));
+}
+
+function PrizeImage({ path, alt, access }) {
+  const [image, setImage] = useState(null);
+
+  useEffect(() => {
+    if (!path) return undefined;
+    const controller = new AbortController();
+    let objectUrl;
+    async function loadImage() {
+      try {
+        const blob = await raffleApi.image(path, access, controller.signal);
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setImage({ path, access, objectUrl });
+      } catch {
+        // O título do prémio continua visível se a imagem estiver indisponível.
+      }
+    }
+    loadImage();
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [path, access]);
+
+  return image && image.path === path && image.access === access
+    ? <img className="christmas-raffle-prize-image" src={image.objectUrl} alt={alt || ''} />
+    : null;
+}
 
 const CARD_THEMES = {
   classic: { label: 'Clássico', className: 'is-classic', line: 'Há luzes que nunca se apagam.' },
@@ -130,7 +153,7 @@ function createChristmasMessageDrawing() {
 
 function ChristmasMessageLightsCanvas({ count, milestone }) {
   const canvasRef = useRef(null);
-  const displayedCountRef = useRef(STARTING_LIGHTS);
+  const displayedCountRef = useRef(0);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -370,7 +393,7 @@ function Icon({ children }) {
   return <span className="christmas-icon" aria-hidden="true">{children}</span>;
 }
 
-function ParticipationPanel({ stage, setStage, participant, setParticipant, onLight }) {
+function ParticipationPanel({ stage, setStage, participant, setParticipant, onCreate, onLight, busy, error }) {
   const [holding, setHolding] = useState(false);
   const holdTimer = useRef(null);
 
@@ -380,7 +403,7 @@ function ParticipationPanel({ stage, setStage, participant, setParticipant, onLi
   }
 
   function startHolding() {
-    if (holding) return;
+    if (holding || busy) return;
     setHolding(true);
     holdTimer.current = window.setTimeout(() => {
       setHolding(false);
@@ -398,33 +421,32 @@ function ParticipationPanel({ stage, setStage, participant, setParticipant, onLi
     }}>
       <section className="christmas-panel" role="dialog" aria-modal="true" aria-labelledby="participation-title">
         <button className="christmas-panel-close" type="button" onClick={() => setStage('closed')} aria-label="Fechar">×</button>
-        <p className="christmas-kicker">Experiência demonstrativa</p>
+        <p className="christmas-kicker">Experiência de Natal</p>
         {stage === 'form' && (
           <>
             <div className="christmas-step"><span>1</span><i /><span>2</span></div>
             <h2 id="participation-title">Esta luz começa em ti.</h2>
-            <p className="christmas-panel-copy">Os dados servem apenas para demonstrar a interface. Nada será enviado ou guardado.</p>
-            <form onSubmit={(event) => { event.preventDefault(); setStage('ignite'); }}>
+            <p className="christmas-panel-copy">Usaremos o teu e-mail para te contactar se ganhares um prémio.</p>
+            <form onSubmit={(event) => { event.preventDefault(); onCreate(); }}>
               <label>Como te devemos chamar?
-                <input required value={participant.name} onChange={(event) => setParticipant({ ...participant, name: event.target.value })} placeholder="O teu nome" autoComplete="name" />
+                <input required maxLength={200} disabled={busy} value={participant.name} onChange={(event) => setParticipant({ ...participant, name: event.target.value })} placeholder="O teu nome" autoComplete="name" />
               </label>
               <label>E-mail
-                <input required type="email" value={participant.email} onChange={(event) => setParticipant({ ...participant, email: event.target.value })} placeholder="nome@exemplo.pt" autoComplete="email" />
+                <input required type="email" maxLength={320} disabled={busy} value={participant.email} onChange={(event) => setParticipant({ ...participant, email: event.target.value })} placeholder="nome@exemplo.pt" autoComplete="email" />
               </label>
-              <label className="christmas-check"><input required type="checkbox" /><span>Li e aceito as regras desta demonstração.</span></label>
-              <button className="christmas-primary-button" type="submit">Preparar a minha luz <span>→</span></button>
+              <button className="christmas-primary-button" type="submit" disabled={busy}>{busy ? 'A guardar…' : 'Preparar a minha luz'} <span>→</span></button>
             </form>
           </>
         )}
         {stage === 'ignite' && (
           <div className="christmas-ignite-step">
             <div className="christmas-step"><span className="is-done">✓</span><i className="is-done" /><span>2</span></div>
-            <p className="christmas-kicker">Luz 1.912</p>
             <h2 id="participation-title">{participant.name || 'Leceiro'}, chegou o teu momento.</h2>
             <p className="christmas-panel-copy">Mantém pressionado para entregar a tua luz ao Leça.</p>
             <button
               className={`christmas-hold-button${holding ? ' is-holding' : ''}`}
               type="button"
+              disabled={busy}
               onPointerDown={startHolding}
               onPointerUp={stopHolding}
               onPointerLeave={stopHolding}
@@ -437,11 +459,12 @@ function ParticipationPanel({ stage, setStage, participant, setParticipant, onLi
               }}
             >
               <span className="christmas-hold-ring"><i /></span>
-              <strong>{holding ? 'Continua…' : 'Mantém para acender'}</strong>
+              <strong>{busy ? 'A acender…' : holding ? 'Continua…' : 'Mantém para acender'}</strong>
               <small>Enter para acender sem animação</small>
             </button>
           </div>
         )}
+        {error && <p className="christmas-form-notice" role="alert">{error}</p>}
       </section>
     </div>
   );
@@ -529,21 +552,31 @@ async function downloadRenderedElement(element, filename) {
   window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
 }
 
-function PostcardStudio({ participant, onDownload }) {
+function PostcardStudio({ participant, onDownload, completed, busy, canWrite, error }) {
   const postcardRef = useRef(null);
   const [theme, setTheme] = useState('classic');
-  const [signature, setSignature] = useState('Família Leceira');
+  const [draftSignature, setSignature] = useState(null);
+  const signatureLimit = Math.min(42, participant.steps?.find((step) => step.key === 'postcard')?.configuration?.maxLength ?? 42);
+  const signature = draftSignature ?? participant.progress?.steps?.postcard?.data?.signature ?? (participant.name || '').slice(0, signatureLimit);
   const selected = CARD_THEMES[theme];
   const [notice, setNotice] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   async function downloadPostcard() {
+    setExporting(true);
+    setNotice('');
     try {
       await downloadRenderedElement(postcardRef.current, 'postal-natal-leca-2026.svg');
-      setNotice('Postal descarregado com sucesso. Já podes avançar.');
-      onDownload();
-    } catch (error) {
-      console.error('Falha ao exportar o postal.', error);
+    } catch {
       setNotice('Não foi possível descarregar o postal. Tenta novamente.');
+      return;
+    } finally {
+      setExporting(false);
+    }
+    if (completed || await onDownload(signature.trim())) {
+      setNotice('A descarga do postal foi iniciada.');
+    } else {
+      setNotice('A descarga foi iniciada. O passo só fica concluído quando for registado.');
     }
   }
 
@@ -567,11 +600,12 @@ function PostcardStudio({ participant, onDownload }) {
               </div>
             </fieldset>
             <label>Assinatura do postal
-              <input maxLength="42" value={signature} onChange={(event) => setSignature(event.target.value)} />
-              <small>{signature.length}/42 caracteres</small>
+              <input maxLength={signatureLimit} value={signature} onChange={(event) => setSignature(event.target.value)} />
+              <small>{signature.length}/{signatureLimit} caracteres</small>
             </label>
-            <button className="christmas-primary-button" type="button" onClick={downloadPostcard}>Descarregar postal <span>↓</span></button>
+            <button className="christmas-primary-button" type="button" onClick={downloadPostcard} disabled={busy || exporting || (!completed && (!canWrite || !signature.trim()))}>Descarregar postal <span>↓</span></button>
             <p className="christmas-form-notice" role="status">{notice}</p>
+            {error && <p className="christmas-form-notice" role="alert">{error}</p>}
           </div>
         </div>
         <div className="christmas-postcard-frame">
@@ -592,53 +626,58 @@ function PostcardStudio({ participant, onDownload }) {
   );
 }
 
-function WishWall({ participant, completed, onComplete }) {
+function WishWall({ participant, completed, onComplete, assigned, active, access, busy, canWrite, submissionError }) {
   const revealRef = useRef(null);
-  const [wishes, setWishes] = useState(INITIAL_WISHES);
-  const [starCount, setStarCount] = useState(INITIAL_WISHES.length);
+  const [page, setPage] = useState(1);
+  const [retry, setRetry] = useState(0);
+  const [wall, setWall] = useState({ items: [], totalPages: 0 });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [wish, setWish] = useState('');
-  const [message, setMessage] = useState('');
+  const [inserted, setInserted] = useState(false);
   const [selectedWish, setSelectedWish] = useState(null);
-  const visibleWishes = wishes.slice(0, Math.min(wishes.length, starCount));
-  const ownStarIndices = visibleWishes.reduce((indices, item, index) => item.isOwn ? [...indices, index] : indices, []);
-  const selectedEntry = selectedWish === null
-    ? null
-    : selectedWish < visibleWishes.length
-      ? { ...visibleWishes[selectedWish], simulated: false }
-      : selectedWish < starCount
-        ? { text: '', author: '', simulated: true }
-        : null;
+  const ownWishId = participant.progress?.steps?.wish?.data?.wishId;
+  const finalized = participant.participantStatus === 'Finalized';
+  const wishLimit = Math.min(200, participant.steps?.find((step) => step.key === 'wish')?.configuration?.maxLength ?? 200);
+  const ownIndex = wall.items.findIndex((item) => item.id === ownWishId);
+  const selectedEntry = wall.items[selectedWish];
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    raffleApi.wishes(access, page, controller.signal).then((response) => {
+      if (controller.signal.aborted) return;
+      setWall({ items: response.content, totalPages: response.totalPages });
+      setSelectedWish(null);
+    }).catch((failure) => {
+      if (!controller.signal.aborted) setError(raffleErrorMessage(failure));
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [access, active, page, retry, finalized]);
 
   useEffect(() => {
     if (selectedWish === null) return undefined;
 
-    const closeOnOutsideClick = (event) => {
+    function closeOnOutsideClick(event) {
       if (!revealRef.current?.contains(event.target)) setSelectedWish(null);
-    };
+    }
 
     document.addEventListener('pointerdown', closeOnOutsideClick);
     return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
   }, [selectedWish]);
 
-  function adjustStars(amount) {
-    const nextCount = Math.min(5000, Math.max(0, starCount + amount));
-    setStarCount(nextCount);
-    if (selectedWish !== null && selectedWish >= nextCount) setSelectedWish(null);
-  }
-
-  function submitWish(event) {
+  async function submitWish(event) {
     event.preventDefault();
-    if (completed) return;
-    const cleanWish = wish.trim();
-    if (!cleanWish) return;
-    const nextWishes = [{ text: cleanWish, author: participant.name || 'Leceiro', isOwn: true }, ...wishes];
-    const nextStarCount = Math.max(starCount + 1, nextWishes.length);
-    setWishes(nextWishes);
-    setStarCount(nextStarCount);
-    setSelectedWish(0);
-    setWish('');
-    setMessage('✓ Desejo inserido. A tua estrela está mais brilhante e a conclusão foi desbloqueada.');
-    onComplete(nextStarCount);
+    if (completed || !wish.trim()) return;
+    if (await onComplete(wish.trim())) {
+      setWish('');
+      setInserted(true);
+      setPage(1);
+    }
   }
 
   return (
@@ -649,35 +688,32 @@ function WishWall({ participant, completed, onComplete }) {
         <p>Escreve algo para o Clube, para a vila ou para alguém que caminha contigo.</p>
         <form onSubmit={submitWish}>
           <label className="sr-only" htmlFor="wish-text">O teu desejo</label>
-          <textarea id="wish-text" maxLength="200" value={wish} onChange={(event) => setWish(event.target.value)} placeholder="Em 2027, desejo que…" disabled={completed} />
-          <div className="christmas-wish-meta"><span>{wish.length}/200</span><strong>✦ Em nome de {participant.name || 'Leceiro'}</strong></div>
-          <button className="christmas-primary-button" type="submit" disabled={completed}>{completed ? 'Desejo entregue ✓' : 'Entregar ao céu'} {!completed && <span>↑</span>}</button>
-          <p className="christmas-form-notice" role="status">{message}</p>
+          <textarea id="wish-text" maxLength={wishLimit} value={wish} onChange={(event) => setWish(event.target.value)} placeholder="Em 2027, desejo que…" disabled={completed || busy || !canWrite} />
+          <div className="christmas-wish-meta"><span>{wish.length}/{wishLimit}</span><strong>✦ Em nome de {participant.name}</strong></div>
+          <button className="christmas-primary-button" type="submit" disabled={completed || busy || !canWrite || !wish.trim()}>{completed ? 'Desejo entregue ✓' : busy ? 'A guardar…' : 'Entregar ao céu'} {!completed && <span>↑</span>}</button>
+          {inserted && <p className="christmas-form-notice" role="status">{finalized ? 'A tua estrela está destacada no céu quando aparece nesta página do mural.' : 'Desejo guardado. Finaliza a participação para acender a tua estrela no mural.'}</p>}
+          {submissionError && <p className="christmas-form-notice" role="alert">{submissionError}</p>}
         </form>
       </div>
       <div className="christmas-wish-sky" aria-label="Desejos da comunidade">
-        <WishStarsCanvas
-          count={starCount}
-          highlightedIndices={ownStarIndices}
-          selectedIndex={selectedWish}
-          onSelect={setSelectedWish}
-        />
-        <p className="christmas-sky-hint"><span>✦</span> Seleciona uma estrela para descobrir um desejo</p>
-        <div className="christmas-test-controls christmas-star-test-controls" role="group" aria-label="Controlos de teste da contagem de estrelas">
-          <em>Teste rápido</em>
-          <button type="button" onClick={() => adjustStars(-100)} disabled={starCount === 0} aria-label="Retirar 100 estrelas">−100</button>
-          <button type="button" onClick={() => adjustStars(-1)} disabled={starCount === 0} aria-label="Retirar uma estrela">−1</button>
-          <button type="button" onClick={() => adjustStars(1)} disabled={starCount === 5000} aria-label="Adicionar uma estrela">+1</button>
-          <button type="button" onClick={() => adjustStars(100)} disabled={starCount === 5000} aria-label="Adicionar 100 estrelas">+100</button>
-          <output>{starCount.toLocaleString('pt-PT')} estrelas</output>
+        <WishStarsCanvas count={wall.items.length} highlightedIndices={ownIndex < 0 ? [] : [ownIndex]} selectedIndex={selectedWish} onSelect={setSelectedWish} />
+        <p className="christmas-sky-hint"><span>✦</span> {assigned.toLocaleString('pt-PT')} estrelas atribuídas · Seleciona uma estrela para ler o desejo</p>
+        <div className="christmas-wish-pages" aria-live="polite">
+          {loading && <span>A carregar desejos…</span>}
+          {!loading && error && <><span>{error}</span><button type="button" onClick={() => setRetry(retry + 1)}>Tentar novamente</button></>}
+          {!loading && !error && !wall.items.length && <span>Ainda não há desejos publicados.</span>}
+          {!error && wall.totalPages > 1 && <>
+            <button type="button" disabled={loading || page <= 1} onClick={() => setPage(page - 1)}>Anterior</button>
+            <span>{page} / {wall.totalPages}</span>
+            <button type="button" disabled={loading || page >= wall.totalPages} onClick={() => setPage(page + 1)}>Seguinte</button>
+          </>}
         </div>
-        {starCount > 120 && <p className="christmas-adaptive-mode"><span /> Modo adaptativo · Canvas</p>}
         {selectedEntry && (
-          <article ref={revealRef} className="christmas-wish-reveal" aria-live="polite" aria-label={selectedEntry.simulated ? 'Desejo simulado sem conteúdo' : undefined}>
+          <article ref={revealRef} className="christmas-wish-reveal" aria-live="polite">
             <button type="button" onClick={() => setSelectedWish(null)} aria-label="Fechar desejo">×</button>
             <span aria-hidden="true">✦</span>
-            <p>{selectedEntry.text ? `“${selectedEntry.text}”` : '\u00A0'}</p>
-            <small>{selectedEntry.author ? `— ${selectedEntry.author}` : '\u00A0'}</small>
+            <p>“{selectedEntry.text}”</p>
+            <small>— {selectedEntry.displayName}</small>
           </article>
         )}
       </div>
@@ -685,7 +721,7 @@ function WishWall({ participant, completed, onComplete }) {
   );
 }
 
-function DrawResultsPage({ result, onReturn }) {
+function DrawResultsPage({ result, campaign, access, onReturn }) {
   return (
     <main className="christmas-page christmas-draw-page">
       <header className="christmas-header">
@@ -694,21 +730,20 @@ function DrawResultsPage({ result, onReturn }) {
       <section className="christmas-draw-screen" aria-labelledby="draw-title">
         <FestiveDecor />
         <div className="christmas-draw-screen-copy">
-          <p className="christmas-kicker"><span /> Sorteio realizado · 25 de dezembro · 15h</p>
+          <p className="christmas-kicker"><span /> Resultados publicados · {formatDate(result.publishedAt, campaign.timeZone)}</p>
           <h1 id="draw-title">JÁ TEMOS<br /><em>VENCEDORES.</em></h1>
-          <p>Os titulares dos números sorteados serão contactados em breve através do e-mail disponibilizado na participação.</p>
+          <p>{result.publicationNotice || 'Os titulares dos números sorteados serão contactados através do e-mail indicado na participação.'}</p>
         </div>
         <div className="christmas-draw-winners" aria-label="Resultados do sorteio" aria-live="polite">
-          <article>
-            <span>01 · Luz vencedora</span>
-            <strong>#{result.light.toLocaleString('pt-PT')}</strong>
-            <p>Camisola oficial do Leça Futebol Clube</p>
-          </article>
-          <article>
-            <span>02 · Estrela vencedora</span>
-            <strong>#{result.star.toLocaleString('pt-PT')}</strong>
-            <p>Hoodie versão jogador</p>
-          </article>
+          {result.results.map((winner) => (
+            <article key={`${winner.winningSeries}-${winner.winningNumber}-${winner.prizeTitle}-${winner.place}`}>
+              <span>{winner.winningSeries === 'light' ? 'Luz vencedora' : winner.winningSeries === 'star' ? 'Estrela vencedora' : 'Número vencedor'}</span>
+              <strong>#{winner.winningNumber.toLocaleString('pt-PT')}</strong>
+              <p>{winner.prizeTitle}</p>
+              {winner.prizeDescription && <p>{winner.prizeDescription}</p>}
+              <PrizeImage path={winner.imageUrl} alt={winner.prizeImageAltText} access={access} />
+            </article>
+          ))}
         </div>
         <button className="christmas-draw-return" type="button" onClick={onReturn}>Voltar ao início da experiência <span>↺</span></button>
         <div className="christmas-season-ribbon" aria-hidden="true"><span>Leça Futebol Clube</span><i>✦</i><span>1912</span><i>✦</i><span>Leça da Palmeira</span></div>
@@ -717,7 +752,7 @@ function DrawResultsPage({ result, onReturn }) {
   );
 }
 
-function JourneyIntro({ onStart, onToggleDraw }) {
+function JourneyIntro({ campaign, access, participation, result, resultError, onStart, onResults, canWrite }) {
   return (
     <section className="christmas-journey-intro" id="inicio" aria-labelledby="journey-title">
       <FestiveDecor />
@@ -726,25 +761,47 @@ function JourneyIntro({ onStart, onToggleDraw }) {
         <p className="christmas-season-script">Boas Festas</p>
         <h1 id="journey-title">ESTE NATAL,<br /><em>O LEÇA BRILHA CONTIGO.</em></h1>
         <p>Cada leceiro deixa uma luz, leva uma memória e entrega um desejo ao universo leceiro. No final, a tua luz e a tua estrela dão-te duas oportunidades de ganhar.</p>
-        <button className="christmas-primary-button" type="button" onClick={onStart}>Começar a experiência <span>→</span></button>
-        <p className="christmas-demo-note"><span>●</span> Protótipo UI — nenhum dado é enviado</p>
-        <button className="christmas-draw-mode-toggle" type="button" onClick={onToggleDraw}>Simular resultado do sorteio <span>→</span></button>
+        {campaign.participationOpenAt && campaign.participationCloseAt && <p>Participações de {formatDate(campaign.participationOpenAt, campaign.timeZone)} a {formatDate(campaign.participationCloseAt, campaign.timeZone)}.</p>}
+        {canWrite && campaign.remaining !== null && <p>{campaign.remaining.toLocaleString('pt-PT')} vagas disponíveis.</p>}
+        {(canWrite || participation?.participantStatus === 'Finalized') && !result && <button className="christmas-primary-button" type="button" onClick={onStart}>{participation ? 'Retomar participação' : 'Começar a experiência'} <span>→</span></button>}
+        {!canWrite && !result && <p>{campaign.remaining === 0 && campaign.isParticipationOpen ? 'Limite de participações atingido.' : campaign.status === 'Open' ? 'As participações ainda não abriram.' : 'Participações encerradas. A aguardar publicação dos resultados.'}</p>}
+        {resultError && <p role="status">{resultError}</p>}
+        {result && <button className="christmas-primary-button" type="button" onClick={onResults}>Ver resultados do sorteio <span>→</span></button>}
       </div>
       <div className="christmas-journey-map" aria-label="A experiência tem quatro passos">
-        <article><Icon>01</Icon><div><h2>Acender</h2><p>Acende uma luz e recebe o teu número para o sorteio da camisola oficial.</p></div></article>
+        <article><Icon>01</Icon><div><h2>Acender</h2><p>Acende uma luz e recebe o teu primeiro número.</p></div></article>
         <article><Icon>02</Icon><div><h2>Personalizar</h2><p>Cria o teu cartão de Boas Festas e descarrega-o para partilhar.</p></div></article>
-        <article><Icon>03</Icon><div><h2>Desejar</h2><p>Entrega um desejo e recebe o número da tua estrela para o sorteio do hoodie.</p></div></article>
-        <article><Icon>04</Icon><div><h2>Premiar</h2><p>No dia 25 de dezembro, às 15h, sorteamos uma camisola oficial e um hoodie versão jogador entre os números participantes.</p></div></article>
+        <article><Icon>03</Icon><div><h2>Desejar</h2><p>Entrega um desejo e recebe o número da tua estrela.</p></div></article>
+        <article><Icon>04</Icon><div><h2>Premiar</h2><p>{campaign.scheduledDrawAt ? `Extração prevista para ${formatDate(campaign.scheduledDrawAt, campaign.timeZone)}.` : 'Os números das participações finalizadas entram no sorteio.'}</p>{campaign.prizes.map((prize) => <div className="christmas-raffle-prize" key={prize.id}><PrizeImage path={prize.imageUrl} alt={prize.imageAltText} access={access} /><p>{prize.title}</p></div>)}</div></article>
       </div>
       <div className="christmas-season-ribbon" aria-hidden="true"><span>Leça Futebol Clube</span><i>✦</i><span>1912</span><i>✦</i><span>Leça da Palmeira</span></div>
     </section>
   );
 }
 
-function ExperienceComplete({ participant, lightNumber, starNumber, onRestart }) {
+function ExperienceComplete({ participation, session, campaign, onReturn }) {
   const lightCardRef = useRef(null);
   const starCardRef = useRef(null);
+  const [cards, setCards] = useState(null);
+  const [cardError, setCardError] = useState('');
+  const [retry, setRetry] = useState(0);
   const [downloadNotice, setDownloadNotice] = useState('');
+  const participant = cards ?? participation;
+  const lightNumber = entryNumber(participant, 'light') ?? entryNumber(participant, 'general');
+  const starNumber = entryNumber(participant, 'star');
+  const lightPrize = campaign.prizes.find((prize) => prize.eligibleSeries === 'light' || prize.eligibleSeries === 'general');
+  const starPrize = campaign.prizes.find((prize) => prize.eligibleSeries === 'star');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setCardError('');
+    raffleApi.cards(session, controller.signal).then((value) => {
+      if (!controller.signal.aborted) setCards(value);
+    }).catch((failure) => {
+      if (!controller.signal.aborted) setCardError(raffleErrorMessage(failure));
+    });
+    return () => controller.abort();
+  }, [session, retry]);
 
   async function downloadCard(kind) {
     const isLight = kind === 'light';
@@ -766,59 +823,36 @@ function ExperienceComplete({ participant, lightNumber, starNumber, onRestart })
       <div className="christmas-complete-copy">
         <p className="christmas-kicker"><span /> Participação concluída</p>
         <h1 id="complete-title">A tua experiência<br /><em>ficou completa.</em></h1>
-        <p>{participant.name || 'Leceiro'}, guarda estes dois números. Cada um representa uma participação no respetivo sorteio, realizado no dia <strong>25 de dezembro, às 15h</strong>.</p>
-        <div className="christmas-complete-date"><span>25</span><div>DEZEMBRO · 15H<br /><strong>DOIS SORTEIOS</strong></div></div>
-        <button className="christmas-text-button" type="button" onClick={onRestart}>Recomeçar a experiência <span>↺</span></button>
+        <p>{participant.name}, guarda {starNumber != null ? 'os teus números' : 'o teu número'} para o sorteio.{campaign.scheduledDrawAt && <> Extração prevista para <strong>{formatDate(campaign.scheduledDrawAt, campaign.timeZone)}</strong>.</>}</p>
+        <button className="christmas-text-button" type="button" onClick={onReturn}>Voltar ao início <span>↺</span></button>
       </div>
       <div className="christmas-prize-grid">
-        <article ref={lightCardRef} className="christmas-prize-card">
-          <div className="christmas-entry-number"><span>A TUA LUZ</span><strong>#{lightNumber.toLocaleString('pt-PT')}</strong></div>
+        {lightNumber != null && <article ref={lightCardRef} className="christmas-prize-card">
+          <div className="christmas-entry-number"><span>{entryNumber(participant, 'light') == null ? 'O TEU NÚMERO' : 'A TUA LUZ'}</span><strong>#{lightNumber.toLocaleString('pt-PT')}</strong></div>
           <div className="christmas-prize-participant"><strong>{participant.name || 'Leceiro'}</strong><span>{participant.email}</span></div>
           <p>1.º PRÉMIO</p>
-          <h2>Camisola oficial do Leça Futebol Clube</h2>
-          <small>A luz que acendeste dá-te acesso a este sorteio.</small>
-          <button type="button" onClick={() => downloadCard('light')}>Descarregar cartão <span>↓</span></button>
-        </article>
-        <article ref={starCardRef} className="christmas-prize-card">
+          <h2>{lightPrize?.title}</h2>
+          <small>O teu número dá-te acesso a este sorteio.</small>
+          <button type="button" disabled={!cards} onClick={() => downloadCard('light')}>Descarregar cartão <span>↓</span></button>
+        </article>}
+        {starNumber != null && <article ref={starCardRef} className="christmas-prize-card">
           <div className="christmas-entry-number"><span>A TUA ESTRELA</span><strong>#{starNumber.toLocaleString('pt-PT')}</strong></div>
           <div className="christmas-prize-participant"><strong>{participant.name || 'Leceiro'}</strong><span>{participant.email}</span></div>
           <p>2.º PRÉMIO</p>
-          <h2>Hoodie versão jogador</h2>
+          <h2>{starPrize?.title}</h2>
           <small>A estrela que inseriste dá-te acesso a este sorteio.</small>
-          <button type="button" onClick={() => downloadCard('star')}>Descarregar cartão <span>↓</span></button>
-        </article>
+          <button type="button" disabled={!cards} onClick={() => downloadCard('star')}>Descarregar cartão <span>↓</span></button>
+        </article>}
       </div>
+      {cardError && <p role="alert">{cardError} <button type="button" onClick={() => setRetry(retry + 1)}>Tentar novamente</button></p>}
+      {!cards && !cardError && <p role="status">A preparar os cartões…</p>}
       <p className="christmas-complete-notice" role="status">{downloadNotice}</p>
       <div className="christmas-season-ribbon" aria-hidden="true"><span>Leça Futebol Clube</span><i>✦</i><span>1912</span><i>✦</i><span>Leça da Palmeira</span></div>
     </section>
   );
 }
 
-async function validateChristmasAccessCode(code) {
-  const response = await fetch(`${CHRISTMAS_ACCESS_API_BASE}/api/AccessCode/validate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      code: code.trim().toUpperCase(),
-      contextType: CHRISTMAS_ACCESS_CONTEXT_TYPE,
-      contextId: CHRISTMAS_ACCESS_CONTEXT_ID
-    })
-  });
-
-  if (response.ok) return { valid: true };
-
-  let message = 'Código inválido. Por favor, tenta novamente.';
-  try {
-    const data = await response.json();
-    const rawMessage = (data?.content?.message || data?.message || '').toLowerCase();
-    message = CHRISTMAS_ACCESS_ERRORS[rawMessage] || message;
-  } catch {
-    // Mantém uma mensagem segura quando a API não devolve JSON.
-  }
-  return { valid: false, message };
-}
-
-function ChristmasAccessGate({ onAccess }) {
+function ChristmasAccessGate({ onAccess, notice }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -834,16 +868,10 @@ function ChristmasAccessGate({ onAccess }) {
     setError('');
     setLoading(true);
     try {
-      const result = await validateChristmasAccessCode(cleanCode);
-      if (!result.valid) {
-        setError(result.message);
-        setCode('');
-        return;
-      }
-      sessionStorage.setItem(CHRISTMAS_ACCESS_SESSION_KEY, '1');
-      onAccess();
-    } catch {
-      setError('Erro de ligação. Tenta novamente.');
+      const grant = await raffleApi.access(cleanCode);
+      onAccess(grant);
+    } catch (failure) {
+      setError(raffleErrorMessage(failure));
     } finally {
       setLoading(false);
     }
@@ -873,6 +901,7 @@ function ChristmasAccessGate({ onAccess }) {
             aria-invalid={Boolean(error)}
             placeholder="Código de acesso"
           />
+          {notice && <p role="status">{notice}</p>}
           {error && <p id="christmas-access-error" className="christmas-access-error" role="alert">{error}</p>}
           <button className="christmas-access-submit" type="submit" disabled={loading}>{loading ? 'A verificar…' : 'Entrar'}</button>
         </form>
@@ -881,37 +910,86 @@ function ChristmasAccessGate({ onAccess }) {
   );
 }
 
-export default function ChristmasPage() {
-  const [accessGranted, setAccessGranted] = useState(() => {
-    try {
-      return sessionStorage.getItem(CHRISTMAS_ACCESS_SESSION_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const [stage, setStage] = useState('closed');
-  const [participant, setParticipant] = useState({ name: '', email: '' });
-  const [complete, setComplete] = useState(false);
-  const [milestone, setMilestone] = useState(false);
-  const [showMilestone, setShowMilestone] = useState(false);
-  const [lightCount, setLightCount] = useState(STARTING_LIGHTS);
-  const [showLightDebug, setShowLightDebug] = useState(true);
-  const [activeSlide, setActiveSlide] = useState(0);
-  const [postcardDownloaded, setPostcardDownloaded] = useState(false);
-  const [starNumber, setStarNumber] = useState(null);
-  const [drawResult, setDrawResult] = useState({ published: false, light: 101, star: 5 });
-  const [demoVersion, setDemoVersion] = useState(0);
-  const touchStartX = useRef(null);
+function nextSlideFor(participation) {
+  if (participation?.participantStatus === 'Finalized') return 4;
+  return { light: 1, postcard: 2, wish: 3 }[participation?.nextStep] ?? (participation?.canFinalize ? 3 : 1);
+}
 
-  const slideLabels = ['Início', 'Acender', 'Postal', 'Desejo', 'Conclusão'];
-  const maxAccessibleSlide = starNumber ? 4 : postcardDownloaded ? 3 : complete ? 2 : 1;
-  const currentStepComplete = activeSlide === 0 || activeSlide === 4 || (activeSlide === 1 && complete) || (activeSlide === 2 && postcardDownloaded) || (activeSlide === 3 && Boolean(starNumber));
+function activeGrant() {
+  const grant = readRaffleSession('access');
+  return grant && Date.parse(grant.expiresAt) > Date.now() ? grant : null;
+}
+
+export default function ChristmasPage() {
+  const [grant, setGrant] = useState(activeGrant);
+  const [session, setSession] = useState(() => readRaffleSession('participant')?.participantToken);
+  const [campaign, setCampaign] = useState(null);
+  const [requiresAccess, setRequiresAccess] = useState(false);
+  const [campaignError, setCampaignError] = useState('');
+  const [result, setResult] = useState(null);
+  const [resultError, setResultError] = useState('');
+  const [showResults, setShowResults] = useState(true);
+  const [refresh, setRefresh] = useState(0);
+  const [participation, setParticipation] = useState(null);
+  const [pending, setPending] = useState(() => readRaffleSession('pending'));
+  const [draft, setDraft] = useState(() => pending?.body ?? { name: '', email: '' });
+  const [restoring, setRestoring] = useState(Boolean(session));
+  const [restoreError, setRestoreError] = useState('');
+  const [stage, setStage] = useState('closed');
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [showMilestone, setShowMilestone] = useState(false);
+  const [accessNotice, setAccessNotice] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const writing = useRef(false);
+  const touchStartX = useRef(null);
+  const access = grant?.accessToken;
+
+  const participant = participation ?? draft;
+  const lightNumber = entryNumber(participation, 'light');
+  const lightCount = campaign?.seriesCounts?.find((item) => item.series === 'light')?.assigned ?? 0;
+  const starCount = campaign?.seriesCounts?.find((item) => item.series === 'star')?.assigned ?? 0;
+  const lightStep = (participation?.steps ?? campaign?.steps)?.find((step) => step.key === 'light');
+  const [foundation = FOUNDATION_LIGHTS, fullyLit = MAX_LIGHTS] = lightStep?.configuration?.visualMilestones ?? [];
+  const milestone = lightCount >= foundation;
+  const drawingCount = lightCount >= fullyLit ? MAX_LIGHTS : milestone
+    ? FOUNDATION_LIGHTS + (MAX_LIGHTS - FOUNDATION_LIGHTS) * (lightCount - foundation) / (fullyLit - foundation)
+    : FOUNDATION_LIGHTS * lightCount / foundation;
+  const completed = participation?.completedSteps ?? [];
+  const finalized = participation?.participantStatus === 'Finalized';
+  const canWrite = Boolean(campaign?.isParticipationOpen &&
+    Date.now() >= Date.parse(campaign.participationOpenAt) && Date.now() < Date.parse(campaign.participationCloseAt));
+  const canStart = canWrite && (campaign.remaining !== 0 || Boolean(pending));
+  const canEnterSlide = canStart || Boolean(participation && (canWrite || finalized));
+  const maxAccessibleSlide = finalized ? 4 : completed.includes('postcard') ? 3 : completed.includes('light') ? 2 : canEnterSlide ? 1 : 0;
+  const currentStepComplete = activeSlide === 0 ? canEnterSlide
+    : activeSlide === 1 ? completed.includes('light')
+    : activeSlide === 2 ? completed.includes('postcard')
+    : activeSlide === 3 && (finalized || (canWrite && participation?.canFinalize));
 
   function goToSlide(index) {
-    const nextSlide = Math.min(maxAccessibleSlide, slideLabels.length - 1, Math.max(0, index));
-    setActiveSlide(nextSlide);
-    const hashes = ['inicio', 'acender', 'postal', 'desejos', 'conclusao'];
-    window.history.replaceState(null, '', `#${hashes[nextSlide]}`);
+    const next = Math.min(maxAccessibleSlide, Math.max(0, index));
+    setActiveSlide(next);
+    window.history.replaceState(null, '', `#${slideHashes[next]}`);
+  }
+
+  function expireAccess() {
+    saveRaffleSession('access', null);
+    setGrant(null);
+    setCampaign(null);
+    setResult(null);
+    setShowResults(true);
+    setRequiresAccess(true);
+    setAccessNotice('Valida novamente o código de acesso.');
+  }
+
+  function clearParticipant(failure) {
+    saveRaffleSession('participant', null);
+    setSession(undefined);
+    setParticipation(null);
+    setStage('closed');
+    setActiveSlide(0);
+    setError(raffleErrorMessage(failure));
   }
 
   useEffect(() => {
@@ -935,65 +1013,200 @@ export default function ChristmasPage() {
   }, []);
 
   useEffect(() => {
-    document.title = accessGranted ? 'Acende a Luz do Leça · Natal 2026' : 'Acesso reservado · Universo Leça';
-  }, [accessGranted]);
+    document.title = campaign?.title || 'Acesso reservado · Universo Leça';
+  }, [campaign?.title]);
 
   useEffect(() => {
-    function handleKeyDown(event) {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLButtonElement) return;
-      if (event.key === 'ArrowRight') goToSlide(activeSlide + 1);
-      if (event.key === 'ArrowLeft') goToSlide(activeSlide - 1);
+    const controller = new AbortController();
+    let loading = false;
+    async function loadCampaign() {
+      if (loading) return;
+      loading = true;
+      try {
+        const value = await raffleApi.campaign(access, controller.signal);
+        if (controller.signal.aborted) return;
+        setCampaign(value);
+        setRequiresAccess(false);
+        setCampaignError('');
+        try {
+          const published = await raffleApi.results(access, controller.signal);
+          if (!controller.signal.aborted) {
+            setResult(published);
+            setResultError('');
+          }
+        } catch (failure) {
+          if (controller.signal.aborted) return;
+          if (failure.code === 'ACCESS_CODE_REQUIRED') throw failure;
+          setResultError(failure.code === 'RESULTS_NOT_PUBLISHED' ? '' : raffleErrorMessage(failure));
+        }
+      } catch (failure) {
+        if (controller.signal.aborted) return;
+        if (failure.code === 'ACCESS_CODE_REQUIRED') {
+          if (access) expireAccess();
+          else setRequiresAccess(true);
+        } else {
+          setCampaignError(raffleErrorMessage(failure));
+        }
+      } finally {
+        loading = false;
+      }
     }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeSlide, maxAccessibleSlide]);
+    loadCampaign();
+    const timer = window.setInterval(loadCampaign, 45000);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [access, refresh]);
 
-  function lightUp() {
-    const nextCount = Math.min(MAX_LIGHTS, lightCount + 1);
-    setStage('closed');
-    setComplete(true);
-    setLightCount(nextCount);
-    if (lightCount < FOUNDATION_LIGHTS && nextCount >= FOUNDATION_LIGHTS) {
-      setMilestone(true);
-      window.setTimeout(() => setShowMilestone(true), 800);
+  useEffect(() => {
+    if (!grant) return undefined;
+    const timer = window.setTimeout(expireAccess, Math.max(0, Date.parse(grant.expiresAt) - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [grant]);
+
+  useEffect(() => {
+    if (!session || !restoring) return undefined;
+    const controller = new AbortController();
+    raffleApi.me(session, controller.signal).then((value) => {
+      if (controller.signal.aborted) return;
+      setParticipation(value);
+      setActiveSlide(nextSlideFor(value));
+      setRestoring(false);
+      setRestoreError('');
+    }).catch((failure) => {
+      if (controller.signal.aborted) return;
+      if (['PARTICIPANT_SESSION_INVALID', 'PARTICIPANT_SESSION_EXPIRED'].includes(failure.code)) {
+        clearParticipant(failure);
+        setRestoring(false);
+      } else {
+        setRestoreError(raffleErrorMessage(failure));
+      }
+    });
+    return () => controller.abort();
+  }, [session, restoring, refresh]);
+
+  useEffect(() => {
+    if (campaign && !canWrite && !finalized) {
+      setStage('closed');
+      setActiveSlide(0);
+    }
+  }, [campaign, canWrite, finalized]);
+
+  async function perform(action) {
+    if (writing.current) return false;
+    writing.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await action();
+      return true;
+    } catch (failure) {
+      setError(raffleErrorMessage(failure));
+      if (failure.code === 'ACCESS_CODE_REQUIRED') expireAccess();
+      if (['PARTICIPANT_SESSION_INVALID', 'PARTICIPANT_SESSION_EXPIRED'].includes(failure.code)) clearParticipant(failure);
+      if (['STEP_OUT_OF_ORDER', 'REQUIRED_STEPS_INCOMPLETE'].includes(failure.code)) {
+        setRestoring(true);
+      }
+      if (['RAFFLE_CLOSED', 'RAFFLE_NOT_OPEN', 'PARTICIPANT_LIMIT_REACHED'].includes(failure.code)) {
+        setRefresh((value) => value + 1);
+      }
+      return false;
+    } finally {
+      writing.current = false;
+      setBusy(false);
     }
   }
 
-  function adjustLights(amount) {
-    const nextCount = Math.min(MAX_LIGHTS, Math.max(0, lightCount + amount));
-    const crossedMilestone = lightCount < FOUNDATION_LIGHTS && nextCount >= FOUNDATION_LIGHTS;
-    setLightCount(nextCount);
-    setMilestone(nextCount >= FOUNDATION_LIGHTS);
-    if (nextCount < FOUNDATION_LIGHTS) setShowMilestone(false);
-    if (crossedMilestone) window.setTimeout(() => setShowMilestone(true), 250);
+  function createParticipant() {
+    return perform(async () => {
+      const body = { name: draft.name.trim(), email: draft.email.trim() };
+      const sameSubmission = pending?.body.name === body.name && pending.body.email === body.email;
+      const key = sameSubmission ? pending.key : crypto.randomUUID();
+      const request = { key, body };
+      setPending(request);
+      saveRaffleSession('pending', request);
+      let response;
+      try {
+        response = await raffleApi.create(access, campaign.mode, body, key);
+      } catch (failure) {
+        if (failure.status >= 400 && failure.status < 500 &&
+            ![401, 403, 408, 429].includes(failure.status)) {
+          saveRaffleSession('pending', null);
+          setPending(null);
+        }
+        throw failure;
+      }
+      saveRaffleSession('participant', { participantToken: response.participantToken, expiresAt: response.expiresAt });
+      saveRaffleSession('pending', null);
+      setPending(null);
+      setSession(response.participantToken);
+      setParticipation(response.participation);
+      const next = nextSlideFor(response.participation);
+      setStage(next === 1 ? 'ignite' : 'closed');
+      setActiveSlide(next);
+      setRefresh((value) => value + 1);
+    });
   }
 
-  function toggleDrawResults() {
-    const showResults = !drawResult.published;
-    setDrawResult((current) => ({ ...current, published: showResults }));
-    window.history.replaceState(null, '', showResults ? '#resultados' : '#inicio');
-    if (!showResults) setActiveSlide(0);
+  function saveStep(step, data) {
+    return perform(async () => {
+      const value = await raffleApi.step(session, step, data);
+      setParticipation(value);
+      if (step === 'light') {
+        setStage('closed');
+        if (entryNumber(value, 'light') === foundation) setShowMilestone(true);
+      }
+      setRefresh((current) => current + 1);
+    });
   }
 
-  function resetDemo() {
-    setStage('closed');
-    setComplete(false);
-    setMilestone(false);
-    setShowMilestone(false);
-    setLightCount(STARTING_LIGHTS);
-    setParticipant({ name: '', email: '' });
-    setPostcardDownloaded(false);
-    setStarNumber(null);
-    setDemoVersion((current) => current + 1);
-    goToSlide(0);
+  function forward() {
+    if (activeSlide !== 3 || finalized) {
+      goToSlide(activeSlide + 1);
+      return;
+    }
+    if (!participation?.canFinalize || !canWrite) return;
+    perform(async () => {
+      const value = await raffleApi.finalize(session);
+      setParticipation(value);
+      if (value.participantStatus !== 'Finalized') throw new Error('Finalização pendente');
+      setActiveSlide(4);
+      window.history.replaceState(null, '', '#conclusao');
+      setRefresh((current) => current + 1);
+    });
   }
 
-  if (!accessGranted) {
-    return <ChristmasAccessGate onAccess={() => setAccessGranted(true)} />;
+  if (!campaign && requiresAccess && !access) {
+    return <ChristmasAccessGate notice={accessNotice || error} onAccess={(value) => {
+      saveRaffleSession('access', value);
+      setCampaignError('');
+      setGrant(value);
+    }} />;
   }
 
-  if (drawResult.published) {
-    return <DrawResultsPage result={drawResult} onReturn={toggleDrawResults} />;
+  if (!campaign || restoring) {
+    const loadError = campaignError || restoreError;
+    return (
+      <main className="christmas-access-gate">
+        <section className="christmas-access-card christmas-raffle-status">
+          <h1>Experiência de Natal</h1>
+          <p role={loadError ? 'alert' : 'status'}>{loadError || 'A carregar a experiência…'}</p>
+          {loadError && <button className="christmas-primary-button" type="button" onClick={() => {
+            setCampaignError('');
+            setRestoreError('');
+            setRefresh((value) => value + 1);
+          }}>Tentar novamente</button>}
+        </section>
+      </main>
+    );
+  }
+
+  if (result && showResults) {
+    return <DrawResultsPage result={result} campaign={campaign} access={access} onReturn={() => {
+      setShowResults(false);
+      goToSlide(0);
+    }} />;
   }
 
   return (
@@ -1001,7 +1214,7 @@ export default function ChristmasPage() {
       <header className="christmas-header">
         <a href="/" className="christmas-brand" aria-label="Leça Futebol Clube — página inicial"><img src="/images/leca.png" alt="" /><span>LEÇA FUTEBOL CLUBE</span></a>
         <nav className="christmas-journey-nav" aria-label="Navegação da experiência">
-          {slideLabels.map((label, index) => <button key={label} type="button" className={activeSlide === index ? 'is-active' : ''} disabled={index > maxAccessibleSlide} onClick={() => goToSlide(index)} aria-label={index > maxAccessibleSlide ? `${label} — bloqueado` : label}><span>{index === 0 ? 'I' : `0${index}`}</span>{label}</button>)}
+          {slideLabels.map((label, index) => <button key={label} type="button" className={activeSlide === index ? 'is-active' : ''} disabled={index > maxAccessibleSlide || busy || (index !== 0 && !canWrite && !finalized)} onClick={() => goToSlide(index)} aria-label={index > maxAccessibleSlide ? `${label} — bloqueado` : label}><span>{index === 0 ? 'I' : `0${index}`}</span>{label}</button>)}
         </nav>
       </header>
 
@@ -1010,28 +1223,32 @@ export default function ChristmasPage() {
         role="region"
         aria-roledescription="carrossel"
         aria-label="Experiência de Natal do Leça"
+        onKeyDown={(event) => {
+          if (event.target.closest('input, textarea, button')) return;
+          if (event.key === 'ArrowLeft') goToSlide(activeSlide - 1);
+          if (event.key === 'ArrowRight' && activeSlide !== 3 && currentStepComplete) forward();
+        }}
         onTouchStart={(event) => { touchStartX.current = event.touches[0].clientX; }}
         onTouchEnd={(event) => {
           if (touchStartX.current === null) return;
           const distance = touchStartX.current - event.changedTouches[0].clientX;
-          if (Math.abs(distance) > 55) goToSlide(activeSlide + (distance > 0 ? 1 : -1));
+          if (distance < -55) goToSlide(activeSlide - 1);
+          if (distance > 55 && activeSlide !== 3 && currentStepComplete) forward();
           touchStartX.current = null;
         }}
       >
         <div className="christmas-carousel-track" style={{ transform: `translateX(-${activeSlide * 100}%)` }}>
           <div className="christmas-carousel-slide" aria-hidden={activeSlide !== 0} inert={activeSlide !== 0}>
-            <JourneyIntro onStart={() => goToSlide(1)} onToggleDraw={toggleDrawResults} />
+            <JourneyIntro campaign={campaign} access={access} participation={participation} result={result} resultError={resultError || campaignError} canWrite={canStart || Boolean(participation && canWrite)} onStart={() => goToSlide(nextSlideFor(participation))} onResults={() => setShowResults(true)} />
           </div>
           <div className="christmas-carousel-slide" aria-hidden={activeSlide !== 1} inert={activeSlide !== 1}>
       <section className="christmas-hero christmas-village-hero" id="acender" aria-labelledby="christmas-title">
         <FestiveDecor />
         <div
           className="christmas-village-scene"
-          aria-label={lightCount < FOUNDATION_LIGHTS
-            ? `${lightCount} de 1.912 luzes acesas na mensagem Feliz Natal`
-            : `Mensagem Feliz Natal completa, seguida de E Bom Ano 2027; ${lightCount - FOUNDATION_LIGHTS} de 114 participações a iluminar o LFC`}
+          aria-label={`${lightCount.toLocaleString('pt-PT')} luzes acesas`}
         >
-          <ChristmasMessageLightsCanvas count={lightCount} milestone={milestone} />
+          <ChristmasMessageLightsCanvas count={drawingCount} milestone={milestone} />
           <div className={`christmas-new-year-reveal${milestone ? ' is-visible' : ''}`} aria-hidden={!milestone}>
             <span>E BOM ANO</span>
             <strong>2027</strong>
@@ -1043,36 +1260,31 @@ export default function ChristmasPage() {
           <h1 id="christmas-title">ACENDE<br />A LUZ <em>DO LEÇA</em></h1>
           <p>Há coisas que não se embrulham. Sentem-se. Este Natal, cada leceiro acende uma parte de nós.</p>
           <div className="christmas-hero-actions">
-            <button className="christmas-primary-button" type="button" onClick={() => setStage('form')} disabled={complete}>{complete ? `Luz ${lightCount.toLocaleString('pt-PT')} acesa ✓` : 'Acender a minha luz'} {!complete && <span>→</span>}</button>
+            <button className="christmas-primary-button" type="button" onClick={() => setStage(participation ? 'ignite' : 'form')} disabled={busy || !canWrite || lightNumber != null}>{lightNumber != null ? `Luz ${lightNumber.toLocaleString('pt-PT')} acesa ✓` : 'Acender a minha luz'} {lightNumber == null && <span>→</span>}</button>
           </div>
-          <p className="christmas-demo-note"><span>●</span> Protótipo UI — nenhum dado é enviado</p>
         </div>
 
-        {showLightDebug ? <div className="christmas-counter christmas-village-counter" aria-live="polite">
-            <span>{lightCount === MAX_LIGHTS ? 'LFC totalmente iluminado' : lightCount >= FOUNDATION_LIGHTS ? 'A iluminar o LFC' : 'Luzes acesas'}</span>
-            <strong>{lightCount.toLocaleString('pt-PT')}</strong>
-            <small>{lightCount === MAX_LIGHTS
-              ? '2.026 luzes · O Leça brilha por inteiro'
-              : lightCount >= FOUNDATION_LIGHTS
-                ? `${(MAX_LIGHTS - lightCount).toLocaleString('pt-PT')} luzes para completar o LFC`
-                : lightCount === FOUNDATION_LIGHTS - 1
-                  ? 'Falta uma luz para completar os votos de Natal'
-                  : 'Cada luz aproxima-nos da mensagem completa'}</small>
-            <div className="christmas-test-controls" role="group" aria-label="Controlos de teste da contagem de luzes">
-              <em>Teste rápido</em>
-              <button type="button" onClick={() => adjustLights(-100)} disabled={lightCount === 0} aria-label="Retirar 100 luzes">−100</button>
-              <button type="button" onClick={() => adjustLights(-1)} disabled={lightCount === 0} aria-label="Retirar uma luz">−1</button>
-              <button type="button" onClick={() => adjustLights(1)} disabled={lightCount === MAX_LIGHTS} aria-label="Adicionar uma luz">+1</button>
-              <button type="button" onClick={() => adjustLights(100)} disabled={lightCount === MAX_LIGHTS} aria-label="Adicionar 100 luzes">+100</button>
-            </div>
-            <button className="christmas-debug-hide" type="button" onClick={() => setShowLightDebug(false)}>Ocultar debug</button>
-        </div> : <button className="christmas-debug-restore" type="button" onClick={() => setShowLightDebug(true)}>Mostrar debug</button>}
+        <div className="christmas-counter christmas-village-counter" aria-live="polite">
+          <span>{lightCount >= fullyLit ? 'LFC totalmente iluminado' : milestone ? 'A iluminar o LFC' : 'Luzes acesas'}</span>
+          <strong>{lightCount.toLocaleString('pt-PT')}</strong>
+          <small>{lightCount >= fullyLit
+            ? 'O Leça brilha por inteiro'
+            : milestone
+              ? `${(fullyLit - lightCount).toLocaleString('pt-PT')} luzes para completar o LFC`
+              : 'Cada luz aproxima-nos da mensagem completa'}</small>
+        </div>
         <div className="christmas-season-ribbon" aria-hidden="true"><span>Leça Futebol Clube</span><i>✦</i><span>1912</span><i>✦</i><span>Leça da Palmeira</span></div>
       </section>
           </div>
-          <div className="christmas-carousel-slide" aria-hidden={activeSlide !== 2} inert={activeSlide !== 2}><PostcardStudio key={`postal-${demoVersion}`} participant={participant} onDownload={() => setPostcardDownloaded(true)} /></div>
-          <div className="christmas-carousel-slide" aria-hidden={activeSlide !== 3} inert={activeSlide !== 3}><WishWall key={`desejo-${demoVersion}`} participant={participant} completed={Boolean(starNumber)} onComplete={setStarNumber} /></div>
-          <div className="christmas-carousel-slide" aria-hidden={activeSlide !== 4} inert={activeSlide !== 4}><ExperienceComplete participant={participant} lightNumber={lightCount} starNumber={starNumber || 0} onRestart={resetDemo} /></div>
+          <div className="christmas-carousel-slide" aria-hidden={activeSlide !== 2} inert={activeSlide !== 2}>
+            <PostcardStudio participant={participant} completed={completed.includes('postcard')} busy={busy} canWrite={canWrite} error={activeSlide === 2 ? error : ''} onDownload={(signature) => saveStep('postcard', { signature })} />
+          </div>
+          <div className="christmas-carousel-slide" aria-hidden={activeSlide !== 3} inert={activeSlide !== 3}>
+            <WishWall participant={participant} completed={completed.includes('wish')} assigned={starCount} active={activeSlide === 3} access={access} busy={busy} canWrite={canWrite} submissionError={activeSlide === 3 ? error : ''} onComplete={(wish) => saveStep('wish', { text: wish })} />
+          </div>
+          <div className="christmas-carousel-slide" aria-hidden={activeSlide !== 4} inert={activeSlide !== 4}>
+            {finalized && <ExperienceComplete participation={participation} session={session} campaign={campaign} onReturn={() => goToSlide(0)} />}
+          </div>
         </div>
 
         <nav className="christmas-carousel-controls" aria-label="Controlos do carrossel">
@@ -1080,16 +1292,18 @@ export default function ChristmasPage() {
           <div className="christmas-carousel-progress" aria-live="polite">
             <span>{activeSlide === 0 ? 'INÍCIO' : activeSlide === 4 ? 'CONCLUSÃO' : `PASSO 0${activeSlide}`}</span>
             <strong>{slideLabels[activeSlide]}</strong>
-            {!currentStepComplete && <small>Conclui este passo para avançar</small>}
+            {activeSlide === 3 && participation?.canFinalize && <small>Finaliza a participação para entrar no sorteio</small>}
+            {activeSlide > 0 && activeSlide < 4 && !currentStepComplete && <small>Conclui este passo para avançar</small>}
             <i><b style={{ width: `${((activeSlide + 1) / slideLabels.length) * 100}%` }} /></i>
           </div>
           {activeSlide < slideLabels.length - 1
-            ? <button type="button" onClick={() => goToSlide(activeSlide + 1)} disabled={!currentStepComplete} aria-label={currentStepComplete ? 'Etapa seguinte' : 'Conclui este passo para avançar'}>→</button>
-            : <button type="button" onClick={resetDemo} aria-label="Recomeçar a experiência">↺</button>}
+            ? <button type="button" onClick={forward} disabled={busy || !currentStepComplete} aria-label={activeSlide === 3 && !finalized ? 'Finalizar participação' : 'Etapa seguinte'}>{activeSlide === 3 && !finalized ? '✓' : '→'}</button>
+            : <button type="button" onClick={() => goToSlide(0)} aria-label="Voltar ao início">↺</button>}
         </nav>
       </div>
 
-      <ParticipationPanel stage={stage} setStage={setStage} participant={participant} setParticipant={setParticipant} onLight={lightUp} />
+      {error && stage === 'closed' && activeSlide < 2 && <p className="christmas-raffle-notice" role="alert">{error}</p>}
+      <ParticipationPanel stage={stage} setStage={setStage} participant={participant} setParticipant={setDraft} busy={busy} error={error} onCreate={createParticipant} onLight={() => saveStep('light', {})} />
       {showMilestone && <Milestone name={participant.name} onClose={() => { setShowMilestone(false); document.querySelector('.christmas-village-scene')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} />}
     </main>
   );
