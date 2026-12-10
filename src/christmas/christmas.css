@@ -416,7 +416,7 @@ body[data-design-mode="christmas"] { overflow: hidden; }
 .christmas-complete-notice { position: absolute; z-index: 8; right: max(25px, calc((100vw - 1440px) / 2)); bottom: 75px; margin: 0; color: var(--christmas-mint); font-size: 9px; }
 
 .christmas-access-gate { position: fixed; z-index: 9999; inset: 0; display: flex; align-items: center; justify-content: center; padding: clamp(1rem,4vw,4rem); overflow: hidden; color: #f5faf8; font-family: Poppins,sans-serif; background: radial-gradient(circle at 78% 20%,rgba(94,207,177,.18),transparent 26%),radial-gradient(circle at 12% 88%,rgba(5,107,87,.22),transparent 32%),linear-gradient(145deg,#010806 0%,#021a15 52%,#010f0c 100%); }
-.christmas-access-gate button,.christmas-access-gate input { font: inherit; }
+.christmas-access-gate button,.christmas-access-gate input { box-sizing: border-box; font: inherit; }
 .christmas-access-gate::before { position: absolute; inset: 0; content: ''; opacity: .28; background-image: linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px); background-size: 68px 68px; mask-image: linear-gradient(135deg,black,transparent 82%); }
 .christmas-access-gate::after { position: absolute; right: -1.5vw; bottom: -3.2vw; color: rgba(255,255,255,.018); font-size: clamp(5rem,15vw,14rem); font-weight: 900; line-height: .8; letter-spacing: -.07em; white-space: nowrap; content: 'UNIVERSO LEÇA'; }
 .christmas-access-card { position: relative; z-index: 1; display: grid; width: 100%; max-width: 68rem; grid-template-columns: minmax(0,1.15fr) minmax(320px,.85fr); align-items: stretch; overflow: hidden; padding: 0; border: 1px solid rgba(255,255,255,.1); border-radius: 1.5rem; color: #f5faf8; background: rgba(6,24,20,.72); box-shadow: 0 40px 120px rgba(0,0,0,.58); backdrop-filter: blur(24px); }
@@ -437,7 +437,7 @@ body[data-design-mode="christmas"] { overflow: hidden; }
 .christmas-access-submit:disabled { opacity: .7; cursor: wait; }
 
 @media (max-width: 900px) {
-  .christmas-access-card { max-width: 34rem; grid-template-columns: 1fr; }
+  .christmas-access-card { max-width: 34rem; grid-template-columns: minmax(0,1fr); }
   .christmas-access-heading { min-height: 20rem; padding: 2rem; }
   .christmas-access-logo { width: 3.5rem; height: 3.5rem; }
   .christmas-access-form { padding: 2rem; border-top: 1px solid rgba(255,255,255,.08); border-left: 0; }
