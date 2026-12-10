@@ -79,7 +79,11 @@ const errorMessages = {
   EMAIL_INVALID: 'Introduz um endereço de e-mail válido.',
   STEP_OUT_OF_ORDER: 'Ainda há um passo por concluir.',
   REQUIRED_STEPS_INCOMPLETE: 'Conclui todos os passos obrigatórios.',
-  STEP_DATA_INVALID: 'Verifica o campo preenchido e tenta novamente.'
+  STEP_DATA_INVALID: 'Verifica o campo preenchido e tenta novamente.',
+  WISH_INAPPROPRIATE: 'Reformula o desejo com linguagem adequada ao mural.',
+  WISH_OTHER_CLUB: 'O mural aceita apenas referências ao Leça Futebol Clube.',
+  WISH_UNSUPPORTED_COLOR: 'As cores permitidas são o branco e o verde.',
+  WISH_AI_UNAVAILABLE: 'O serviço de desejos está indisponível. Tenta novamente mais tarde.'
 };
 
 export function raffleErrorMessage(error) {

@@ -691,7 +691,7 @@ function WishWall({ participant, completed, onComplete, assigned, active, access
           <textarea id="wish-text" maxLength={wishLimit} value={wish} onChange={(event) => setWish(event.target.value)} placeholder="Em 2027, desejo que…" disabled={completed || busy || !canWrite} />
           <div className="christmas-wish-meta"><span>{wish.length}/{wishLimit}</span><strong>✦ Em nome de {participant.name}</strong></div>
           <button className="christmas-primary-button" type="submit" disabled={completed || busy || !canWrite || !wish.trim()}>{completed ? 'Desejo entregue ✓' : busy ? 'A guardar…' : 'Entregar ao céu'} {!completed && <span>↑</span>}</button>
-          {inserted && <p className="christmas-form-notice" role="status">{finalized ? 'A tua estrela está destacada no céu quando aparece nesta página do mural.' : 'Desejo guardado. Finaliza a participação para acender a tua estrela no mural.'}</p>}
+          {inserted && <p className="christmas-form-notice" role="status">{finalized ? 'O teu desejo aparece no céu depois de aprovado.' : 'Desejo guardado. Finaliza a participação para registar a tua estrela. O desejo aparece no céu depois de aprovado.'}</p>}
           {submissionError && <p className="christmas-form-notice" role="alert">{submissionError}</p>}
         </form>
       </div>
@@ -713,7 +713,7 @@ function WishWall({ participant, completed, onComplete, assigned, active, access
             <button type="button" onClick={() => setSelectedWish(null)} aria-label="Fechar desejo">×</button>
             <span aria-hidden="true">✦</span>
             <p>“{selectedEntry.text}”</p>
-            <small>— {selectedEntry.displayName}</small>
+            {selectedEntry.displayName && <small>— {selectedEntry.displayName}</small>}
           </article>
         )}
       </div>
@@ -947,7 +947,9 @@ export default function ChristmasPage() {
 
   const participant = participation ?? draft;
   const lightNumber = entryNumber(participation, 'light');
-  const lightCount = campaign?.seriesCounts?.find((item) => item.series === 'light')?.assigned ?? 0;
+  const participationLights = campaign?.seriesCounts?.find((item) => item.series === 'light')?.assigned ?? 0;
+  const decorativeLights = campaign?.decorativeLightCount ?? 0;
+  const lightCount = participationLights + decorativeLights;
   const starCount = campaign?.seriesCounts?.find((item) => item.series === 'star')?.assigned ?? 0;
   const lightStep = (participation?.steps ?? campaign?.steps)?.find((step) => step.key === 'light');
   const [foundation = FOUNDATION_LIGHTS, fullyLit = MAX_LIGHTS] = lightStep?.configuration?.visualMilestones ?? [];
@@ -1267,6 +1269,7 @@ export default function ChristmasPage() {
         <div className="christmas-counter christmas-village-counter" aria-live="polite">
           <span>{lightCount >= fullyLit ? 'LFC totalmente iluminado' : milestone ? 'A iluminar o LFC' : 'Luzes acesas'}</span>
           <strong>{lightCount.toLocaleString('pt-PT')}</strong>
+          {!!decorativeLights && <small>{participationLights.toLocaleString('pt-PT')} de participação · {decorativeLights.toLocaleString('pt-PT')} decorativas</small>}
           <small>{lightCount >= fullyLit
             ? 'O Leça brilha por inteiro'
             : milestone
