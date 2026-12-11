@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import './christmas.css';
 
-import { raffleApi, raffleErrorMessage, readRaffleSession, saveRaffleSession } from './raffleApi';
+import { raffleApi, raffleErrorMessage, readRaffleParticipant, readRaffleSession, saveRaffleParticipant, saveRaffleSession } from './raffleApi';
+import { POSTCARD_HEIGHT, POSTCARD_WIDTH, downloadPostcardPng, drawPostcard, preparePostcard } from './postcard';
 
 const FOUNDATION_LIGHTS = 1912;
 const MAX_LIGHTS = 2026;
@@ -411,7 +412,10 @@ function ParticipationPanel({ stage, setStage, participant, setParticipant, onCr
     }, 1600);
   }
 
-  useEffect(() => () => window.clearTimeout(holdTimer.current), []);
+  useEffect(() => {
+    if (stage !== 'ignite') setHolding(false);
+    return () => window.clearTimeout(holdTimer.current);
+  }, [stage]);
 
   if (stage === 'closed') return null;
 
@@ -442,7 +446,7 @@ function ParticipationPanel({ stage, setStage, participant, setParticipant, onCr
           <div className="christmas-ignite-step">
             <div className="christmas-step"><span className="is-done">✓</span><i className="is-done" /><span>2</span></div>
             <h2 id="participation-title">{participant.name || 'Leceiro'}, chegou o teu momento.</h2>
-            <p className="christmas-panel-copy">Mantém pressionado para entregar a tua luz ao Leça.</p>
+            <p className="christmas-panel-copy">Carrega no círculo e mantém pressionado até o anel ficar completo.</p>
             <button
               className={`christmas-hold-button${holding ? ' is-holding' : ''}`}
               type="button"
@@ -451,16 +455,10 @@ function ParticipationPanel({ stage, setStage, participant, setParticipant, onCr
               onPointerUp={stopHolding}
               onPointerLeave={stopHolding}
               onPointerCancel={stopHolding}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  onLight();
-                }
-              }}
+              onClick={(event) => { if (event.detail === 0) onLight(); }}
             >
               <span className="christmas-hold-ring"><i /></span>
-              <strong>{busy ? 'A acender…' : holding ? 'Continua…' : 'Mantém para acender'}</strong>
-              <small>Enter para acender sem animação</small>
+              <strong>{busy ? 'A acender a tua luz…' : holding ? 'Continua a pressionar…' : 'Acender a minha luz'}</strong>
             </button>
           </div>
         )}
@@ -498,10 +496,6 @@ function copyRenderedStyles(source, target) {
 async function collectPageStyles() {
   const fontStyles = `@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Poppins:wght@400;500;600;700;800;900&display=swap');`;
   const decorationStyles = `
-    .christmas-postcard::before { position:absolute; inset:15px; border:1px solid rgba(232,197,117,.45); content:''; }
-    .christmas-postcard::after { position:absolute; z-index:0; top:11%; right:7%; width:40%; height:45%; content:''; opacity:.38; background-image:radial-gradient(circle,#f2d792 0 1px,transparent 1.5px),radial-gradient(circle,rgba(255,255,255,.72) 0 .7px,transparent 1.2px); background-position:0 0,13px 17px; background-size:34px 34px,27px 27px; mask-image:radial-gradient(circle,black,transparent 72%); }
-    .postcard-top::before,.postcard-top::after { height:1px; flex:1; background:rgba(232,197,117,.35); content:''; }
-    .christmas-postcard footer::before,.christmas-postcard footer::after { height:1px; flex:1; background:rgba(232,197,117,.28); content:''; }
     .christmas-prize-card::before { position:absolute; top:-80px; right:-70px; width:240px; height:240px; border:1px solid rgba(232,197,117,.14); border-radius:50%; content:''; box-shadow:0 0 0 28px rgba(232,197,117,.025),0 0 0 55px rgba(232,197,117,.018); }
   `;
 
@@ -556,28 +550,59 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
   const postcardRef = useRef(null);
   const [theme, setTheme] = useState('classic');
   const [draftSignature, setSignature] = useState(null);
-  const signatureLimit = Math.min(42, participant.steps?.find((step) => step.key === 'postcard')?.configuration?.maxLength ?? 42);
-  const signature = draftSignature ?? participant.progress?.steps?.postcard?.data?.signature ?? (participant.name || '').slice(0, signatureLimit);
+  const configuration = participant.steps?.find((step) => step.key === 'postcard')?.configuration;
+  const signatureField = configuration ? configuration.field : 'signature';
+  const signatureLimit = Math.min(42, configuration?.maxLength ?? 42);
+  const savedSignature = participant.progress?.steps?.postcard?.data?.[signatureField];
+  const signature = draftSignature ?? savedSignature ?? (participant.name || '').slice(0, signatureLimit);
   const selected = CARD_THEMES[theme];
   const [notice, setNotice] = useState('');
-  const [exporting, setExporting] = useState(false);
+  const [logo, setLogo] = useState(null);
+  const [assetError, setAssetError] = useState(false);
+  const [assetRetry, setAssetRetry] = useState(0);
+  const [pendingSignature, setPendingSignature] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    preparePostcard().then((image) => {
+      if (active) setLogo(image);
+    }).catch(() => {
+      if (active) setAssetError(true);
+    });
+    return () => { active = false; };
+  }, [assetRetry]);
+
+  function draw(signatureText) {
+    drawPostcard(postcardRef.current, { theme, line: selected.line, signature: signatureText, logo });
+  }
+
+  const printedSignature = signature.trim() || 'Família Leceira';
+  useEffect(() => {
+    if (logo) draw(printedSignature);
+  }, [theme, selected, printedSignature, logo]);
+
+  async function registerDownload(downloadedSignature) {
+    setPendingSignature(downloadedSignature);
+    const data = signatureField ? { [signatureField]: downloadedSignature } : {};
+    if (await onDownload(data)) {
+      setPendingSignature(null);
+      setNotice('Postal registado. Já podes avançar.');
+    } else {
+      setNotice('O postal foi descarregado. Tenta registar a descarga novamente para avançar.');
+    }
+  }
 
   async function downloadPostcard() {
-    setExporting(true);
     setNotice('');
     try {
-      await downloadRenderedElement(postcardRef.current, 'postal-natal-leca-2026.svg');
+      draw(printedSignature);
+      downloadPostcardPng(postcardRef.current);
     } catch {
       setNotice('Não foi possível descarregar o postal. Tenta novamente.');
       return;
-    } finally {
-      setExporting(false);
     }
-    if (completed || await onDownload(signature.trim())) {
-      setNotice('A descarga do postal foi iniciada.');
-    } else {
-      setNotice('A descarga foi iniciada. O passo só fica concluído quando for registado.');
-    }
+    if (completed) setNotice('A descarga do postal foi iniciada.');
+    else await registerDownload(printedSignature);
   }
 
   return (
@@ -603,23 +628,20 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
               <input maxLength={signatureLimit} value={signature} onChange={(event) => setSignature(event.target.value)} />
               <small>{signature.length}/{signatureLimit} caracteres</small>
             </label>
-            <button className="christmas-primary-button" type="button" onClick={downloadPostcard} disabled={busy || exporting || (!completed && (!canWrite || !signature.trim()))}>Descarregar postal <span>↓</span></button>
+            <button className="christmas-primary-button" type="button" onClick={downloadPostcard} disabled={!logo || busy || (!completed && (!canWrite || !signature.trim()))}>{busy ? 'A registar a descarga…' : 'Descarregar postal em PNG'} <span>↓</span></button>
+            {assetError && <button className="christmas-text-button" type="button" onClick={() => {
+              setAssetError(false);
+              setAssetRetry((value) => value + 1);
+            }}>Voltar a preparar a imagem</button>}
+            {!assetError && !logo && <p className="christmas-form-notice" role="status">A preparar o postal…</p>}
+            {!completed && pendingSignature && !busy && canWrite && <button className="christmas-text-button" type="button" onClick={() => registerDownload(pendingSignature)}>Tentar registar novamente</button>}
             <p className="christmas-form-notice" role="status">{notice}</p>
             {error && <p className="christmas-form-notice" role="alert">{error}</p>}
           </div>
         </div>
         <div className="christmas-postcard-frame">
-          <article ref={postcardRef} className={`christmas-postcard ${selected.className}`}>
-            <div className="postcard-top"><span>LEÇA FUTEBOL CLUBE</span></div>
-            <div className="postcard-greeting">
-              <strong>FELIZ<br />NATAL</strong>
-              <span>E UM</span>
-              <em>BOM ANO<br /><b>2027</b></em>
-            </div>
-            <small>{selected.line}</small>
-            <div className="postcard-identity"><img src="/images/leca.png" alt="" /><div><span>VEM VIVER O LEÇA CONNOSCO.</span><small>SÃO OS VOTOS DE</small><strong>{signature || participant.name || 'Família Leceira'}</strong></div></div>
-            <footer>Uma cidade. Um clube. Um Natal Leceiro.</footer>
-          </article>
+          <canvas ref={postcardRef} className="christmas-postcard" width={POSTCARD_WIDTH} height={POSTCARD_HEIGHT}
+            role="img" aria-label={`Postal do Leça Futebol Clube. Feliz Natal e um bom ano 2027. São os votos de ${printedSignature}.`} />
         </div>
       </div>
     </section>
@@ -763,7 +785,7 @@ function JourneyIntro({ campaign, access, participation, result, resultError, on
         <p>Cada leceiro deixa uma luz, leva uma memória e entrega um desejo ao universo leceiro. No final, a tua luz e a tua estrela dão-te duas oportunidades de ganhar.</p>
         {campaign.participationOpenAt && campaign.participationCloseAt && <p>Participações de {formatDate(campaign.participationOpenAt, campaign.timeZone)} a {formatDate(campaign.participationCloseAt, campaign.timeZone)}.</p>}
         {canWrite && campaign.remaining !== null && <p>{campaign.remaining.toLocaleString('pt-PT')} vagas disponíveis.</p>}
-        {(canWrite || participation?.participantStatus === 'Finalized') && !result && <button className="christmas-primary-button" type="button" onClick={onStart}>{participation ? 'Retomar participação' : 'Começar a experiência'} <span>→</span></button>}
+        {(canWrite || participation?.participantStatus === 'Finalized') && !result && <button className="christmas-primary-button" type="button" onClick={onStart}>{participation?.participantStatus === 'Finalized' ? 'Ver a minha participação' : participation ? 'Retomar a experiência' : 'Começar a experiência'} <span>→</span></button>}
         {!canWrite && !result && <p>{campaign.remaining === 0 && campaign.isParticipationOpen ? 'Limite de participações atingido.' : campaign.status === 'Open' ? 'As participações ainda não abriram.' : 'Participações encerradas. A aguardar publicação dos resultados.'}</p>}
         {resultError && <p role="status">{resultError}</p>}
         {result && <button className="christmas-primary-button" type="button" onClick={onResults}>Ver resultados do sorteio <span>→</span></button>}
@@ -852,7 +874,7 @@ function ExperienceComplete({ participation, session, campaign, onReturn }) {
   );
 }
 
-function ChristmasAccessGate({ onAccess, notice }) {
+function ChristmasAccessGate({ onAccess, notice, hasParticipation }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -883,7 +905,7 @@ function ChristmasAccessGate({ onAccess, notice }) {
         <div className="christmas-access-heading">
           <img src="/images/leca.png" alt="Leça FC" className="christmas-access-logo" />
           <h1 id="christmas-access-title">Área Reservada</h1>
-          <p>Introduz o teu código de acesso para entrar na área reservada do Universo Leça.</p>
+          <p>{hasParticipation ? 'Já começaste a experiência neste navegador. Introduz o código de acesso para a retomar.' : 'Introduz o teu código de acesso para entrar na área reservada do Universo Leça.'}</p>
         </div>
         <form className="christmas-access-form" onSubmit={submitAccessCode} noValidate>
           <label className="sr-only" htmlFor="christmas-access-code">Código de acesso</label>
@@ -922,7 +944,7 @@ function activeGrant() {
 
 export default function ChristmasPage() {
   const [grant, setGrant] = useState(activeGrant);
-  const [session, setSession] = useState(() => readRaffleSession('participant')?.participantToken);
+  const [session, setSession] = useState(() => readRaffleParticipant()?.participantToken);
   const [campaign, setCampaign] = useState(null);
   const [requiresAccess, setRequiresAccess] = useState(false);
   const [campaignError, setCampaignError] = useState('');
@@ -942,6 +964,7 @@ export default function ChristmasPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
+  const resyncingStep = useRef(false);
   const touchStartX = useRef(null);
   const previousVisualTotal = useRef(null);
   const access = grant?.accessToken;
@@ -987,7 +1010,7 @@ export default function ChristmasPage() {
   }
 
   function clearParticipant(failure) {
-    saveRaffleSession('participant', null);
+    saveRaffleParticipant(null);
     setSession(undefined);
     setParticipation(null);
     setStage('closed');
@@ -1074,7 +1097,10 @@ export default function ChristmasPage() {
     raffleApi.me(session, controller.signal).then((value) => {
       if (controller.signal.aborted) return;
       setParticipation(value);
-      setActiveSlide(nextSlideFor(value));
+      if (resyncingStep.current) {
+        setActiveSlide(nextSlideFor(value));
+        resyncingStep.current = false;
+      }
       setRestoring(false);
       setRestoreError('');
     }).catch((failure) => {
@@ -1118,6 +1144,7 @@ export default function ChristmasPage() {
       if (failure.code === 'ACCESS_CODE_REQUIRED') expireAccess();
       if (['PARTICIPANT_SESSION_INVALID', 'PARTICIPANT_SESSION_EXPIRED'].includes(failure.code)) clearParticipant(failure);
       if (['STEP_OUT_OF_ORDER', 'REQUIRED_STEPS_INCOMPLETE'].includes(failure.code)) {
+        resyncingStep.current = true;
         setRestoring(true);
       }
       if (['RAFFLE_CLOSED', 'RAFFLE_NOT_OPEN', 'PARTICIPANT_LIMIT_REACHED'].includes(failure.code)) {
@@ -1149,7 +1176,7 @@ export default function ChristmasPage() {
         }
         throw failure;
       }
-      saveRaffleSession('participant', { participantToken: response.participantToken, expiresAt: response.expiresAt });
+      saveRaffleParticipant({ participantToken: response.participantToken, expiresAt: response.expiresAt });
       saveRaffleSession('pending', null);
       setPending(null);
       setSession(response.participantToken);
@@ -1163,7 +1190,15 @@ export default function ChristmasPage() {
 
   function saveStep(step, data) {
     return perform(async () => {
-      const value = await raffleApi.step(session, step, data);
+      let value;
+      try {
+        value = await raffleApi.step(session, step, data);
+      } catch (failure) {
+        const uncertain = !failure.status || failure.status >= 500 || failure.status === 408;
+        if (step !== 'postcard' || !uncertain) throw failure;
+        value = await raffleApi.me(session).catch(() => null);
+        if (!value?.completedSteps?.includes(step)) throw failure;
+      }
       setParticipation(value);
       if (step === 'light') {
         setStage('closed');
@@ -1189,7 +1224,7 @@ export default function ChristmasPage() {
   }
 
   if (!campaign && requiresAccess && !access) {
-    return <ChristmasAccessGate notice={accessNotice || error} onAccess={(value) => {
+    return <ChristmasAccessGate notice={accessNotice || error} hasParticipation={Boolean(session)} onAccess={(value) => {
       saveRaffleSession('access', value);
       setCampaignError('');
       setGrant(value);
@@ -1200,10 +1235,14 @@ export default function ChristmasPage() {
     const loadError = campaignError || restoreError;
     return (
       <main className="christmas-access-gate">
-        <section className="christmas-access-card christmas-raffle-status">
-          <h1>Experiência de Natal</h1>
-          <p role={loadError ? 'alert' : 'status'}>{loadError || 'A carregar a experiência…'}</p>
-          {loadError && <button className="christmas-primary-button" type="button" onClick={() => {
+        <section className="christmas-access-card christmas-raffle-status" aria-labelledby="christmas-loading-title">
+          <img className="christmas-raffle-status-logo" src="/images/leca.png" alt="Leça Futebol Clube" />
+          <h1 id="christmas-loading-title">Experiência de Natal</h1>
+          <p role={loadError ? 'alert' : 'status'}>
+            {!loadError && <span className="christmas-raffle-spinner" aria-hidden="true" />}
+            {loadError || 'A carregar…'}
+          </p>
+          {loadError && <button className="christmas-access-submit" type="button" onClick={() => {
             setCampaignError('');
             setRestoreError('');
             setRefresh((value) => value + 1);
@@ -1289,7 +1328,7 @@ export default function ChristmasPage() {
       </section>
           </div>
           <div className="christmas-carousel-slide" aria-hidden={activeSlide !== 2} inert={activeSlide !== 2}>
-            <PostcardStudio participant={participant} completed={completed.includes('postcard')} busy={busy} canWrite={canWrite} error={activeSlide === 2 ? error : ''} onDownload={(signature) => saveStep('postcard', { signature })} />
+            <PostcardStudio participant={participant} completed={completed.includes('postcard')} busy={busy} canWrite={canWrite} error={activeSlide === 2 ? error : ''} onDownload={(data) => saveStep('postcard', data)} />
           </div>
           <div className="christmas-carousel-slide" aria-hidden={activeSlide !== 3} inert={activeSlide !== 3}>
             <WishWall participant={participant} completed={completed.includes('wish')} assigned={starCount} active={activeSlide === 3} access={access} busy={busy} canWrite={canWrite} submissionError={activeSlide === 3 ? error : ''} onComplete={(wish) => saveStep('wish', { text: wish })} />

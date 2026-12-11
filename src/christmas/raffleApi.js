@@ -23,6 +23,32 @@ export function saveRaffleSession(key, value) {
   }
 }
 
+export function readRaffleParticipant() {
+  const legacy = readRaffleSession('participant');
+  if (legacy?.participantToken && Date.parse(legacy.expiresAt) > Date.now()) {
+    saveRaffleParticipant(legacy);
+    return legacy;
+  }
+  try {
+    const stored = JSON.parse(localStorage.getItem(storagePrefix + 'participant'));
+    if (stored?.participantToken && Date.parse(stored.expiresAt) > Date.now()) return stored;
+    if (stored) localStorage.removeItem(storagePrefix + 'participant');
+  } catch {
+    // O armazenamento persistente pode estar bloqueado neste browser.
+  }
+  return null;
+}
+
+export function saveRaffleParticipant(value) {
+  saveRaffleSession('participant', value);
+  try {
+    if (value) localStorage.setItem(storagePrefix + 'participant', JSON.stringify(value));
+    else localStorage.removeItem(storagePrefix + 'participant');
+  } catch {
+    // A sessão do separador continua a servir de alternativa.
+  }
+}
+
 async function request(path, { method, body, access, session, key, signal, image = false } = {}) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -75,9 +101,10 @@ const errorMessages = {
   RAFFLE_CLOSED: 'O período de participação terminou.',
   RAFFLE_NOT_FOUND: 'Esta campanha ainda não está disponível.',
   PARTICIPANT_LIMIT_REACHED: 'Foi atingido o limite de participações.',
-  EMAIL_ALREADY_REGISTERED: 'Já existe uma participação com este e-mail. Se guardaste a sessão, retoma-a no mesmo separador.',
+  EMAIL_ALREADY_REGISTERED: 'Já existe uma participação com este e-mail. Podes retomá-la no navegador onde começaste, se ainda tiveres a sessão guardada.',
   EMAIL_INVALID: 'Introduz um endereço de e-mail válido.',
   STEP_OUT_OF_ORDER: 'Ainda há um passo por concluir.',
+  STEP_NOT_FOUND: 'Esta fase não está disponível na tua participação.',
   REQUIRED_STEPS_INCOMPLETE: 'Conclui todos os passos obrigatórios.',
   STEP_DATA_INVALID: 'Verifica o campo preenchido e tenta novamente.',
   WISH_INAPPROPRIATE: 'Reformula o desejo com linguagem adequada ao mural.',
