@@ -394,7 +394,7 @@ function Icon({ children }) {
   return <span className="christmas-icon" aria-hidden="true">{children}</span>;
 }
 
-function ParticipationPanel({ stage, setStage, participant, setParticipant, onCreate, onLight, busy, error }) {
+function ParticipationPanel({ stage, setStage, participant, setParticipant, onCreate, onLight, onReturnHome, busy, error }) {
   const [holding, setHolding] = useState(false);
   const holdTimer = useRef(null);
 
@@ -431,16 +431,28 @@ function ParticipationPanel({ stage, setStage, participant, setParticipant, onCr
             <div className="christmas-step"><span>1</span><i /><span>2</span></div>
             <h2 id="participation-title">Esta luz começa em ti.</h2>
             <p className="christmas-panel-copy">Usaremos o teu e-mail para te contactar se ganhares um prémio.</p>
-            <form onSubmit={(event) => { event.preventDefault(); onCreate(); }}>
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              const fields = new FormData(event.currentTarget);
+              onCreate({ name: fields.get('name').trim(), email: fields.get('email').trim() });
+            }}>
               <label>Como te devemos chamar?
-                <input required maxLength={200} disabled={busy} value={participant.name} onChange={(event) => setParticipant({ ...participant, name: event.target.value })} placeholder="O teu nome" autoComplete="name" />
+                <input name="name" required maxLength={200} disabled={busy} value={participant.name} onChange={(event) => setParticipant({ ...participant, name: event.target.value })} placeholder="O teu nome" autoComplete="name" />
               </label>
               <label>E-mail
-                <input required type="email" maxLength={320} disabled={busy} value={participant.email} onChange={(event) => setParticipant({ ...participant, email: event.target.value })} placeholder="nome@exemplo.pt" autoComplete="email" />
+                <input name="email" required type="email" maxLength={320} disabled={busy} value={participant.email} onChange={(event) => setParticipant({ ...participant, email: event.target.value })} placeholder="nome@exemplo.pt" autoComplete="email" />
               </label>
               <button className="christmas-primary-button" type="submit" disabled={busy}>{busy ? 'A guardar…' : 'Preparar a minha luz'} <span>→</span></button>
             </form>
           </>
+        )}
+        {stage === 'existing' && (
+          <div className="christmas-existing-participation">
+            <h2 id="participation-title">Já tens uma participação</h2>
+            <p className="christmas-panel-copy" role="status">Este e-mail já foi usado e não foi possível retomar aqui. Abre a página no navegador ou no separador onde começaste. Se a sessão ainda estiver guardada, vais ver «Retomar a experiência» na página inicial.</p>
+            <button className="christmas-primary-button" type="button" onClick={onReturnHome}>Voltar ao início <span aria-hidden="true">→</span></button>
+            <button className="christmas-text-button christmas-edit-participant" type="button" onClick={() => setStage('form')}>Corrigir o e-mail</button>
+          </div>
         )}
         {stage === 'ignite' && (
           <div className="christmas-ignite-step">
@@ -462,7 +474,7 @@ function ParticipationPanel({ stage, setStage, participant, setParticipant, onCr
             </button>
           </div>
         )}
-        {error && <p className="christmas-form-notice" role="alert">{error}</p>}
+        {error && stage !== 'existing' && <p className="christmas-panel-error" role="alert">{error}</p>}
       </section>
     </div>
   );
@@ -775,6 +787,7 @@ function DrawResultsPage({ result, campaign, access, onReturn }) {
 }
 
 function JourneyIntro({ campaign, access, participation, result, resultError, onStart, onResults, canWrite }) {
+  const canContinue = Boolean(participation && (canWrite || participation.participantStatus === 'Finalized') && !result);
   return (
     <section className="christmas-journey-intro" id="inicio" aria-labelledby="journey-title">
       <FestiveDecor />
@@ -782,10 +795,13 @@ function JourneyIntro({ campaign, access, participation, result, resultError, on
         <p className="christmas-kicker"><span /> Natal 2026 · Leça Futebol Clube</p>
         <p className="christmas-season-script">Boas Festas</p>
         <h1 id="journey-title">ESTE NATAL,<br /><em>O LEÇA BRILHA CONTIGO.</em></h1>
+        {canContinue && <button className="christmas-primary-button christmas-resume-button" type="button" onClick={onStart}>
+          {participation.participantStatus === 'Finalized' ? 'Ver a minha participação' : 'Retomar a experiência'} <span aria-hidden="true">→</span>
+        </button>}
         <p>Cada leceiro deixa uma luz, leva uma memória e entrega um desejo ao universo leceiro. No final, a tua luz e a tua estrela dão-te duas oportunidades de ganhar.</p>
         {campaign.participationOpenAt && campaign.participationCloseAt && <p>Participações de {formatDate(campaign.participationOpenAt, campaign.timeZone)} a {formatDate(campaign.participationCloseAt, campaign.timeZone)}.</p>}
         {canWrite && campaign.remaining !== null && <p>{campaign.remaining.toLocaleString('pt-PT')} vagas disponíveis.</p>}
-        {(canWrite || participation?.participantStatus === 'Finalized') && !result && <button className="christmas-primary-button" type="button" onClick={onStart}>{participation?.participantStatus === 'Finalized' ? 'Ver a minha participação' : participation ? 'Retomar a experiência' : 'Começar a experiência'} <span>→</span></button>}
+        {canWrite && !participation && !result && <button className="christmas-primary-button" type="button" onClick={onStart}>Começar a experiência <span aria-hidden="true">→</span></button>}
         {!canWrite && !result && <p>{campaign.remaining === 0 && campaign.isParticipationOpen ? 'Limite de participações atingido.' : campaign.status === 'Open' ? 'As participações ainda não abriram.' : 'Participações encerradas. A aguardar publicação dos resultados.'}</p>}
         {resultError && <p role="status">{resultError}</p>}
         {result && <button className="christmas-primary-button" type="button" onClick={onResults}>Ver resultados do sorteio <span>→</span></button>}
@@ -1157,9 +1173,16 @@ export default function ChristmasPage() {
     }
   }
 
-  function createParticipant() {
+  function resumeParticipation(value) {
+    const next = nextSlideFor(value);
+    setActiveSlide(next);
+    setStage(next === 1 ? 'ignite' : 'closed');
+    window.history.replaceState(null, '', `#${slideHashes[next]}`);
+  }
+
+  function createParticipant(body) {
     return perform(async () => {
-      const body = { name: draft.name.trim(), email: draft.email.trim() };
+      setDraft(body);
       const sameSubmission = pending?.body.name === body.name && pending.body.email === body.email;
       const key = sameSubmission ? pending.key : crypto.randomUUID();
       const request = { key, body };
@@ -1174,6 +1197,18 @@ export default function ChristmasPage() {
           saveRaffleSession('pending', null);
           setPending(null);
         }
+        if (failure.code === 'EMAIL_ALREADY_REGISTERED') {
+          const saved = readRaffleParticipant();
+          const existing = saved ? await raffleApi.me(saved.participantToken).catch(() => null) : null;
+          if (existing?.email?.toLowerCase() === body.email.toLowerCase()) {
+            setSession(saved.participantToken);
+            setParticipation(existing);
+            resumeParticipation(existing);
+          } else {
+            setStage('existing');
+          }
+          return;
+        }
         throw failure;
       }
       saveRaffleParticipant({ participantToken: response.participantToken, expiresAt: response.expiresAt });
@@ -1181,9 +1216,7 @@ export default function ChristmasPage() {
       setPending(null);
       setSession(response.participantToken);
       setParticipation(response.participation);
-      const next = nextSlideFor(response.participation);
-      setStage(next === 1 ? 'ignite' : 'closed');
-      setActiveSlide(next);
+      resumeParticipation(response.participation);
       setRefresh((value) => value + 1);
     });
   }
@@ -1289,7 +1322,7 @@ export default function ChristmasPage() {
       >
         <div className="christmas-carousel-track" style={{ transform: `translateX(-${activeSlide * 100}%)` }}>
           <div className="christmas-carousel-slide" aria-hidden={activeSlide !== 0} inert={activeSlide !== 0}>
-            <JourneyIntro campaign={campaign} access={access} participation={participation} result={result} resultError={resultError || campaignError} canWrite={canStart || Boolean(participation && canWrite)} onStart={() => goToSlide(nextSlideFor(participation))} onResults={() => setShowResults(true)} />
+            <JourneyIntro campaign={campaign} access={access} participation={participation} result={result} resultError={resultError || campaignError} canWrite={canStart || Boolean(participation && canWrite)} onStart={() => participation ? resumeParticipation(participation) : goToSlide(1)} onResults={() => setShowResults(true)} />
           </div>
           <div className="christmas-carousel-slide" aria-hidden={activeSlide !== 1} inert={activeSlide !== 1}>
       <section className="christmas-hero christmas-village-hero" id="acender" aria-labelledby="christmas-title">
@@ -1354,7 +1387,13 @@ export default function ChristmasPage() {
       </div>
 
       {error && stage === 'closed' && activeSlide < 2 && <p className="christmas-raffle-notice" role="alert">{error}</p>}
-      <ParticipationPanel stage={stage} setStage={setStage} participant={participant} setParticipant={setDraft} busy={busy} error={error} onCreate={createParticipant} onLight={() => saveStep('light', {})} />
+      <ParticipationPanel stage={stage} setStage={(next) => {
+        setError('');
+        setStage(next);
+      }} participant={participant} setParticipant={setDraft} busy={busy} error={error} onCreate={createParticipant} onLight={() => saveStep('light', {})} onReturnHome={() => {
+        setStage('closed');
+        goToSlide(0);
+      }} />
       {showMilestone && <Milestone onClose={() => { setShowMilestone(false); document.querySelector('.christmas-village-scene')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} />}
     </main>
   );

@@ -182,8 +182,10 @@ body[data-design-mode="christmas"] #root { display: block; }
   outline: 2px solid rgba(111,225,190,.4);
   outline-offset: 2px;
 }
-.christmas-panel form > label input:-webkit-autofill,
-.christmas-controls input:-webkit-autofill {
+.christmas-panel form > label input,
+.christmas-controls input { color-scheme: dark; }
+.christmas-panel form > label input:is(:autofill, :-webkit-autofill),
+.christmas-controls input:is(:autofill, :-webkit-autofill) {
   -webkit-text-fill-color: #fff;
   box-shadow: 0 0 0 1000px #102a22 inset;
   caret-color: #fff;
@@ -244,6 +246,10 @@ body[data-design-mode="christmas"] #root { display: block; }
 .christmas-check input { flex: 0 0 auto; width: 14px; height: 14px; margin: 0; accent-color: var(--christmas-gold); transform: translateY(1px); }
 .christmas-check span { flex: 1; }
 .christmas-panel .christmas-primary-button { width: 100%; margin-top: 6px; border-radius: .8rem; }
+.christmas-panel-error { margin: 1rem 0 0; padding: .8rem 1rem; border: 1px solid rgba(111,225,190,.25); border-radius: .8rem; background: #102a22; color: #d3eee3; font-size: .85rem; line-height: 1.5; }
+.christmas-existing-participation { margin-top: 1.25rem; }
+.christmas-existing-participation .christmas-panel-copy { color: #bbd0c8; font-size: .9rem; }
+.christmas-edit-participant { display: block; min-height: 44px; margin: .5rem auto 0; }
 .christmas-ignite-step { text-align: center; }
 .christmas-ignite-step .christmas-step { margin-inline: auto; }.christmas-ignite-step .christmas-kicker { margin-top: 35px; }
 .christmas-hold-button { position: relative; display: grid; width: 230px; height: 230px; place-content: center; justify-items: center; gap: 9px; margin: 38px auto 5px; border: 0; border-radius: 50%; color: #fff; background: radial-gradient(circle, rgba(232,197,117,.16), rgba(5,107,87,.1) 48%, transparent 49%); cursor: pointer; user-select: none; touch-action: none; }
@@ -346,6 +352,7 @@ body[data-design-mode="christmas"] { overflow: hidden; }
 .christmas-journey-intro-copy h1 em { color: var(--christmas-gold); font-family: 'Cormorant Garamond', Georgia, serif; font-size: .52em; font-weight: 600; letter-spacing: -.025em; white-space: nowrap; }
 .christmas-journey-intro-copy > p:not(.christmas-kicker, .christmas-season-script, .christmas-demo-note) { max-width: 580px; margin: 30px 0; color: rgba(255,255,255,.65); font-size: 14px; line-height: 1.8; }
 .christmas-journey-intro-copy .christmas-demo-note { margin-top: 18px; }
+.christmas-resume-button { margin-top: 1.25rem; }
 .christmas-draw-mode-toggle { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 0; border: 0; color: rgba(232,197,117,.68); font-size: 8px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; background: transparent; cursor: pointer; }
 .christmas-draw-mode-toggle:hover { color: var(--christmas-gold); }
 .christmas-draw-mode-toggle span { font-size: 13px; }
