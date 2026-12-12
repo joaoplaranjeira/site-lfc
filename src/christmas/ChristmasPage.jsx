@@ -800,7 +800,6 @@ function JourneyIntro({ campaign, access, participation, result, resultError, on
         </button>}
         <p>Cada leceiro deixa uma luz, leva uma memória e entrega um desejo ao universo leceiro. No final, a tua luz e a tua estrela dão-te duas oportunidades de ganhar.</p>
         {campaign.participationOpenAt && campaign.participationCloseAt && <p>Participações de {formatDate(campaign.participationOpenAt, campaign.timeZone)} a {formatDate(campaign.participationCloseAt, campaign.timeZone)}.</p>}
-        {canWrite && campaign.remaining !== null && <p>{campaign.remaining.toLocaleString('pt-PT')} vagas disponíveis.</p>}
         {canWrite && !participation && !result && <button className="christmas-primary-button" type="button" onClick={onStart}>Começar a experiência <span aria-hidden="true">→</span></button>}
         {!canWrite && !result && <p>{campaign.remaining === 0 && campaign.isParticipationOpen ? 'Limite de participações atingido.' : campaign.status === 'Open' ? 'As participações ainda não abriram.' : 'Participações encerradas. A aguardar publicação dos resultados.'}</p>}
         {resultError && <p role="status">{resultError}</p>}
