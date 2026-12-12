@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import './christmas.css';
 
 import { raffleApi, raffleErrorMessage, readRaffleParticipant, readRaffleSession, saveRaffleParticipant, saveRaffleSession } from './raffleApi';
-import { POSTCARD_HEIGHT, POSTCARD_WIDTH, downloadPostcardPng, drawPostcard, preparePostcard } from './postcard';
+import { POSTCARD_HEIGHT, POSTCARD_WIDTH, createPostcardPng, drawPostcard, preparePostcard } from './postcard';
 
 const FOUNDATION_LIGHTS = 1912;
 const MAX_LIGHTS = 2026;
@@ -573,6 +573,10 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
   const [assetError, setAssetError] = useState(false);
   const [assetRetry, setAssetRetry] = useState(0);
   const [pendingSignature, setPendingSignature] = useState(null);
+  const [png, setPng] = useState(null);
+  const [pngError, setPngError] = useState(false);
+  const [pngRetry, setPngRetry] = useState(0);
+  const [openedSignature, setOpenedSignature] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -584,37 +588,53 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
     return () => { active = false; };
   }, [assetRetry]);
 
-  function draw(signatureText) {
-    drawPostcard(postcardRef.current, { theme, line: selected.line, signature: signatureText, logo });
-  }
-
   const printedSignature = signature.trim() || 'Família Leceira';
+  const pngUrl = png?.theme === theme && png.signature === printedSignature ? png.url : null;
+  const canSave = completed || (canWrite && Boolean(signature.trim()));
   useEffect(() => {
-    if (logo) draw(printedSignature);
-  }, [theme, selected, printedSignature, logo]);
+    if (!logo) return undefined;
+    let active = true;
+    let url;
+    setPng(null);
+    setPngError(false);
+    async function prepareImage() {
+      try {
+        const canvas = postcardRef.current;
+        drawPostcard(canvas, { theme, line: selected.line, signature: printedSignature, logo });
+        const blob = await createPostcardPng(canvas);
+        if (!active) return;
+        url = URL.createObjectURL(blob);
+        setPng({ url, theme, signature: printedSignature });
+      } catch {
+        if (active) setPngError(true);
+      }
+    }
+    prepareImage();
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [theme, selected, printedSignature, logo, pngRetry]);
 
   async function registerDownload(downloadedSignature) {
     setPendingSignature(downloadedSignature);
     const data = signatureField ? { [signatureField]: downloadedSignature } : {};
     if (await onDownload(data)) {
       setPendingSignature(null);
+      setOpenedSignature(null);
       setNotice('Postal registado. Já podes avançar.');
     } else {
-      setNotice('O postal foi descarregado. Tenta registar a descarga novamente para avançar.');
+      setNotice('Tenta registar a descarga novamente para avançar.');
     }
   }
 
-  async function downloadPostcard() {
-    setNotice('');
-    try {
-      draw(printedSignature);
-      downloadPostcardPng(postcardRef.current);
-    } catch {
-      setNotice('Não foi possível descarregar o postal. Tenta novamente.');
-      return;
-    }
-    if (completed) setNotice('A descarga do postal foi iniciada.');
-    else await registerDownload(printedSignature);
+  function onPngDownload(event) {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    // O navegador abre a ligação de download antes de a interface mudar de estado.
+    window.setTimeout(() => {
+      if (completed) setNotice('Se o download não abrir, usa «Abrir imagem» para guardar o postal.');
+      else registerDownload(printedSignature);
+    }, 0);
   }
 
   return (
@@ -640,12 +660,22 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
               <input maxLength={signatureLimit} value={signature} onChange={(event) => setSignature(event.target.value)} />
               <small>{signature.length}/{signatureLimit} caracteres</small>
             </label>
-            <button className="christmas-primary-button" type="button" onClick={downloadPostcard} disabled={!logo || busy || (!completed && (!canWrite || !signature.trim()))}>{busy ? 'A registar a descarga…' : 'Descarregar postal em PNG'} <span>↓</span></button>
+            <div className="christmas-postcard-actions">
+              {pngUrl && !busy && canSave ? (
+                <a className="christmas-primary-button" href={pngUrl} download="postal-natal-leca-2026.png" onClick={onPngDownload}>Descarregar postal em PNG <span aria-hidden="true">↓</span></a>
+              ) : (
+                <button className="christmas-primary-button" type="button" disabled>{busy ? 'A registar a descarga…' : 'Descarregar postal em PNG'} <span aria-hidden="true">↓</span></button>
+              )}
+              {pngUrl && <a className="christmas-text-button christmas-postcard-preview" href={pngUrl} target="_blank" rel="noopener" onClick={() => setOpenedSignature(canSave && !completed ? printedSignature : null)}>Abrir imagem</a>}
+              {openedSignature && !completed && !pendingSignature && canSave && !busy && <button className="christmas-text-button" type="button" onClick={() => registerDownload(openedSignature)}>Já guardei a imagem</button>}
+              {openedSignature && !completed && !pendingSignature && <p className="christmas-postcard-save-tip">Guarda o PNG no navegador e volta aqui para confirmar.</p>}
+            </div>
             {assetError && <button className="christmas-text-button" type="button" onClick={() => {
               setAssetError(false);
               setAssetRetry((value) => value + 1);
             }}>Voltar a preparar a imagem</button>}
-            {!assetError && !logo && <p className="christmas-form-notice" role="status">A preparar o postal…</p>}
+            {pngError && <button className="christmas-text-button" type="button" onClick={() => setPngRetry((value) => value + 1)}>Voltar a gerar o PNG</button>}
+            {!assetError && !pngError && !pngUrl && <p className="christmas-form-notice" role="status">A preparar o postal…</p>}
             {!completed && pendingSignature && !busy && canWrite && <button className="christmas-text-button" type="button" onClick={() => registerDownload(pendingSignature)}>Tentar registar novamente</button>}
             <p className="christmas-form-notice" role="status">{notice}</p>
             {error && <p className="christmas-form-notice" role="alert">{error}</p>}

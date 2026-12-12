@@ -101,11 +101,11 @@ export function drawPostcard(canvas, { theme, line, signature, logo }) {
   text('Uma cidade. Um clube. Um Natal Leceiro.', middle, 1264, '500 20px Poppins, sans-serif', '#c4d5ce', 600);
 }
 
-export function downloadPostcardPng(canvas) {
-  const link = document.createElement('a');
-  link.download = 'postal-natal-leca-2026.png';
-  link.href = canvas.toDataURL('image/png');
-  document.body.append(link);
-  link.click();
-  link.remove();
+export function createPostcardPng(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob?.size) resolve(blob);
+      else reject(new Error('Não foi possível gerar a imagem do postal.'));
+    }, 'image/png');
+  });
 }

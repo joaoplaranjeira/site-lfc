@@ -192,6 +192,10 @@ body[data-design-mode="christmas"] #root { display: block; }
 }
 .christmas-controls label small { justify-self: end; color: rgba(255,255,255,.35); font-weight: 400; letter-spacing: 0; }
 .christmas-controls .christmas-primary-button { justify-self: start; }
+.christmas-postcard-actions { display: grid; justify-items: start; gap: .75rem; }
+.christmas-postcard-actions .christmas-primary-button { text-decoration: none; }
+.christmas-postcard-preview { display: inline-flex; min-height: 44px; align-items: center; }
+.christmas-postcard-save-tip { margin: 0; color: var(--christmas-mint); font-size: .75rem; }
 .christmas-form-notice { min-height: 1em; margin: -20px 0 0; color: var(--christmas-mint); font-size: 11px; }
 .christmas-postcard-frame { position: relative; display: grid; min-height: 690px; place-items: center; padding: 44px; border-left: 1px solid rgba(232,197,117,.13); background: radial-gradient(circle at 50% 45%, rgba(5,107,87,.2), transparent 40%), #020d0b; box-shadow: inset 0 0 70px rgba(0,0,0,.28); }
 .christmas-postcard-frame::before { position: absolute; inset: 20px; border: 1px solid rgba(232,197,117,.13); content: ''; }
