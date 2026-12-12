@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-P9ZCGD46H8"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-P9ZCGD46H8');
+  </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patinagem Artística — Universo Leça FC</title>
+  <link rel="stylesheet" href="tailwind.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="icon" type="image/png" href="images/leca.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="design-system.css" />
+  <link rel="stylesheet" href="atletismo.css?v=20260904-consents2" />
+</head>
+<body data-design-mode="institutional" data-page="artistic-skating">
+  <main class="min-h-screen flex flex-col px-4 py-12">
+    <a href="/" class="mb-6 text-center" aria-label="Voltar à página inicial">
+      <img src="images/leca.png" alt="Leça FC" class="w-24 h-24 md:w-32 md:h-32 mx-auto" />
+    </a>
+    <h1 class="text-3xl md:text-5xl font-black text-white text-center mb-10 tracking-tight">Patinagem Artística</h1>
+
+    <section class="max-w-4xl w-full mx-auto card p-6 md:p-8 rounded-2xl" aria-labelledby="registration-title">
+      <header class="mb-8 pb-6 border-b border-gray-200">
+        <h2 id="registration-title" class="text-2xl font-black text-gray-900">Inscrição e renovação de atletas - Época 2027</h2>
+        <p class="text-gray-600 mt-1 text-sm leading-relaxed">Preenche os dados e confirma a submissão com o código enviado por e-mail. A inscrição fica pendente de aprovação pelo clube.</p>
+        <p class="text-xs text-gray-500 mt-3"><span class="required-label">Campos obrigatórios</span></p>
+      </header>
+
+      <p id="registration-loading" class="text-center py-10" role="status">A preparar o formulário…</p>
+      <p id="registration-error" class="hidden text-center py-8 text-red-600 font-semibold" role="alert"></p>
+
+      <form id="athlete-registration-form" class="hidden space-y-6">
+          <fieldset>
+            <legend class="text-lg font-bold text-gray-900 mb-4">Dados do atleta</legend>
+            <div class="grid md:grid-cols-2 gap-4">
+              <div class="md:col-span-2">
+                <label for="fullName" class="block text-sm font-semibold text-gray-700 mb-1 required-label">Nome completo do atleta</label>
+                <input id="fullName" type="text" class="form-input" maxlength="200" autocomplete="section-atleta name" required />
+              </div>
+              <div>
+                <label for="citizenCardNumber" class="block text-sm font-semibold text-gray-700 mb-1 required-label">Número de identificação civil</label>
+                <input id="citizenCardNumber" type="text" class="form-input" maxlength="30" placeholder="12345678 0 ZZ9" required />
+              </div>
+              <div>
+                <label for="taxNumber" class="block text-sm font-semibold text-gray-700 mb-1 required-label">NIF</label>
+                <input id="taxNumber" type="text" class="form-input" maxlength="9" inputmode="numeric" pattern="[0-9]{9}" required />
+              </div>
+              <div>
+                <label for="birthDate" class="block text-sm font-semibold text-gray-700 mb-1 required-label">Data de nascimento</label>
+                <input id="birthDate" type="date" class="form-input" autocomplete="bday" required />
+              </div>
+              <div>
+                <label for="email" class="block text-sm font-semibold text-gray-700 mb-1 required-label">E-mail do atleta</label>
+                <input id="email" type="email" class="form-input" maxlength="200" autocomplete="section-atleta email" aria-describedby="athlete-email-help" required />
+                <p id="athlete-email-help" class="text-sm text-gray-600 mt-2">O código de confirmação será enviado para este e-mail. Se vais renovar, indica o e-mail que já está associado à ficha do atleta.</p>
+              </div>
+              <div>
+                <label for="nationality" class="block text-sm font-semibold text-gray-700 mb-1 required-label">Nacionalidade</label>
+                <input id="nationality" type="text" class="form-input" maxlength="120" required />
+              </div>
+              <div>
+                <label for="birthplace" class="block text-sm font-semibold text-gray-700 mb-1 required-label">Naturalidade</label>
+                <input id="birthplace" type="text" class="form-input" maxlength="120" required />
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="pt-5 border-t border-gray-200">
+            <legend class="text-lg font-bold text-gray-900 mb-4">Encarregado de educação 1</legend>
+            <div class="grid md:grid-cols-2 gap-4">
+              <div class="md:col-span-2">
+                <label for="guardianName1" class="block text-sm font-semibold text-gray-700 mb-1 required-label">Nome completo</label>
+                <input id="guardianName1" type="text" class="form-input" maxlength="200" autocomplete="section-tutor1 name" required />
+              </div>
+              <div>
+                <label for="guardianPhone1" class="block text-sm font-semibold text-gray-700 mb-1 required-label">Telemóvel</label>
+                <input id="guardianPhone1" type="tel" class="form-input" maxlength="30" autocomplete="section-tutor1 tel" required />
+              </div>
+              <div>
+                <label for="guardianEmail1" class="block text-sm font-semibold text-gray-700 mb-1 required-label">E-mail</label>
+                <input id="guardianEmail1" type="email" class="form-input" maxlength="200" autocomplete="section-tutor1 email" required />
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="pt-5 border-t border-gray-200">
+            <legend class="text-lg font-bold text-gray-900 mb-4">Encarregado de educação 2</legend>
+            <div class="grid md:grid-cols-2 gap-4">
+              <div class="md:col-span-2">
+                <label for="guardianName2" class="block text-sm font-semibold text-gray-700 mb-1 required-label">Nome completo</label>
+                <input id="guardianName2" type="text" class="form-input" maxlength="200" autocomplete="section-tutor2 name" required />
+              </div>
+              <div>
+                <label for="guardianPhone2" class="block text-sm font-semibold text-gray-700 mb-1">Telemóvel</label>
+                <input id="guardianPhone2" type="tel" class="form-input" maxlength="30" autocomplete="section-tutor2 tel" />
+              </div>
+              <div>
+                <label for="guardianEmail2" class="block text-sm font-semibold text-gray-700 mb-1">E-mail</label>
+                <input id="guardianEmail2" type="email" class="form-input" maxlength="200" autocomplete="section-tutor2 email" />
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="pt-5 border-t border-gray-200">
+            <legend class="text-lg font-bold text-gray-900 mb-4">Morada do atleta</legend>
+            <div class="grid md:grid-cols-2 gap-4">
+              <div class="md:col-span-2">
+                <label for="address" class="block text-sm font-semibold text-gray-700 mb-1 required-label">Morada completa</label>
+                <input id="address" type="text" class="form-input" maxlength="300" autocomplete="street-address" required />
+              </div>
+              <div>
+                <label for="postalCode" class="block text-sm font-semibold text-gray-700 mb-1 required-label">Código postal</label>
+                <input id="postalCode" type="text" class="form-input" maxlength="8" inputmode="numeric" pattern="[0-9]{4}-[0-9]{3}" placeholder="0000-000" autocomplete="postal-code" required />
+              </div>
+              <div>
+                <label for="locality" class="block text-sm font-semibold text-gray-700 mb-1 required-label">Localidade</label>
+                <input id="locality" type="text" class="form-input" maxlength="120" autocomplete="address-level2" required />
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="pt-5 border-t border-gray-200">
+            <legend class="text-lg font-bold text-gray-900 mb-4">Fotografia</legend>
+            <label for="athletePhoto" class="block text-sm font-semibold text-gray-700 mb-1 required-label">Fotografia do atleta</label>
+            <input id="athletePhoto" type="file" accept="image/jpeg,image/png,image/webp" required aria-describedby="photo-help" class="block w-full text-sm text-gray-700" />
+            <p id="photo-help" class="text-sm text-gray-600 mt-2">Anexa um ficheiro JPEG, PNG ou WebP até 10 MB, com o rosto e os ombros centrados e sem acessórios que cubram o rosto.</p>
+          </fieldset>
+
+          <fieldset class="registration-consents pt-5 border-t border-gray-200">
+            <legend class="text-lg font-bold text-gray-900 mb-4">Autorizações</legend>
+            <fieldset class="registration-choice registration-choice--required">
+              <legend>Autoriza a utilização de fotos, imagem e som para publicações do Leça Futebol Clube - Universo Leça, designadamente através de redes sociais, website institucional e newsletter, assim como envio de email de aniversário?</legend>
+              <div class="registration-choice__options">
+                <label><input type="radio" name="clubMediaAndBirthdayEmail" value="true" required /> Sim</label>
+                <label><input type="radio" name="clubMediaAndBirthdayEmail" value="false" /> Não</label>
+              </div>
+            </fieldset>
+            <fieldset class="registration-choice registration-choice--required">
+              <legend>Autoriza que a FPP proceda ao tratamento dos seus dados de saúde relativos a alergias, hábitos alimentares, necessidades medicamentosas e outros dados da saúde necessários no decorrer da prestação de serviços da FPP?</legend>
+              <div class="registration-choice__options">
+                <label><input type="radio" name="federationHealthData" value="true" required /> Sim</label>
+                <label><input type="radio" name="federationHealthData" value="false" /> Não</label>
+              </div>
+            </fieldset>
+            <fieldset class="registration-choice registration-choice--required">
+              <legend>Autoriza que a FPP proceda ao tratamento dos seus dados biométricos relativos a peso, altura e outros índices físicos com a finalidade de obter uma avaliação e acompanhamento personalizado?</legend>
+              <div class="registration-choice__options">
+                <label><input type="radio" name="federationBiometricData" value="true" required /> Sim</label>
+                <label><input type="radio" name="federationBiometricData" value="false" /> Não</label>
+              </div>
+            </fieldset>
+            <fieldset class="registration-choice registration-choice--required">
+              <legend>Autorizo o envio de comunicações por meios eletrónicos da FPP incluindo informação de produtos, serviços, ofertas promocionais, notícias e eventos e questionários de marketing?</legend>
+              <div class="registration-choice__options">
+                <label><input type="radio" name="federationElectronicCommunications" value="true" required /> Sim</label>
+                <label><input type="radio" name="federationElectronicCommunications" value="false" /> Não</label>
+              </div>
+            </fieldset>
+            <fieldset class="registration-choice registration-choice--required">
+              <legend>Autoriza que a FPP proceda à captação de fotos, imagem e som nas atividades e Serviços da FPP para utilização em equipamentos multimédia e expositores da FPP, Associações de Patinagem e/ou de Patrocinadores?</legend>
+              <div class="registration-choice__options">
+                <label><input type="radio" name="federationMediaCapture" value="true" required /> Sim</label>
+                <label><input type="radio" name="federationMediaCapture" value="false" /> Não</label>
+              </div>
+            </fieldset>
+            <fieldset class="registration-choice registration-choice--required">
+              <legend>Autoriza a utilização de fotos, imagem e som para publicações da FPP, designadamente através de redes sociais, website institucional e newsletter?</legend>
+              <div class="registration-choice__options">
+                <label><input type="radio" name="federationMediaPublication" value="true" required /> Sim</label>
+                <label><input type="radio" name="federationMediaPublication" value="false" /> Não</label>
+              </div>
+            </fieldset>
+          </fieldset>
+
+          <p id="step1-error" class="hidden p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert"></p>
+          <div class="flex justify-end">
+            <button id="request-otp-btn" type="submit" class="px-6 py-3 bg-emerald-700 text-white font-bold rounded-lg hover:bg-emerald-800">Pedir código de confirmação</button>
+          </div>
+      </form>
+
+      <div id="registration-success" class="hidden p-5 rounded-xl bg-emerald-50 border border-emerald-200" role="status" tabindex="-1">
+        <h3 class="text-lg font-bold text-emerald-900 mb-1">Inscrição submetida</h3>
+        <p class="text-emerald-800">A tua inscrição foi enviada e está pendente de aprovação pelo clube.</p>
+      </div>
+    </section>
+
+    <div class="text-center mt-10">
+      <a href="/modalidades" class="inline-flex items-center gap-2 px-6 py-3 bg-white text-emerald-700 font-bold rounded-full shadow-lg"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Voltar às modalidades</a>
+    </div>
+  </main>
+
+  <dialog id="otp-modal" class="otp-modal__card" aria-labelledby="otp-modal-title" aria-describedby="otp-info">
+    <form id="otp-form">
+      <button id="close-otp-modal" type="button" class="otp-modal__close" aria-label="Fechar confirmação"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      <div class="otp-modal__icon"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i></div>
+      <h3 id="otp-modal-title" class="text-2xl font-black text-gray-900">Valida o teu e-mail</h3>
+      <p id="otp-info" class="text-sm text-gray-600 mt-2 mb-4"></p>
+      <label for="otpCode" class="block text-sm font-semibold text-gray-700 mb-1">Código de 6 dígitos</label>
+      <input id="otpCode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" autofocus class="form-input tracking-widest" />
+      <p id="step2-error" class="hidden mt-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert"></p>
+      <button id="confirm-otp-btn" type="submit" class="otp-modal__confirm">Confirmar inscrição</button>
+      <button id="back-to-registration" type="button" class="otp-modal__cancel">Voltar ao formulário</button>
+    </form>
+  </dialog>
+  <style>
+    #otp-modal { margin: auto; max-width: calc(100% - 2rem); max-height: calc(100% - 2rem); }
+    #otp-modal::backdrop { background: rgba(1, 23, 19, 0.72); backdrop-filter: blur(5px); }
+  </style>
+  <script src="patinagem-artistica.js"></script>
+</body>
+</html>
