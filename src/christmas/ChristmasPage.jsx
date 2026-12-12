@@ -449,7 +449,7 @@ function ParticipationPanel({ stage, setStage, participant, setParticipant, onCr
         {stage === 'existing' && (
           <div className="christmas-existing-participation">
             <h2 id="participation-title">Já tens uma participação</h2>
-            <p className="christmas-panel-copy" role="status">Este e-mail já foi usado e não foi possível retomar aqui. Abre a página no navegador ou no separador onde começaste. Se a sessão ainda estiver guardada, vais ver «Retomar a experiência» na página inicial.</p>
+            <p className="christmas-panel-copy" role="status">Este e-mail já foi usado e não é possível continuar. Abre a página no navegador ou no separador onde começaste. Se a sessão ainda estiver guardada, vais ver «Retomar a experiência» na página inicial.</p>
             <button className="christmas-primary-button" type="button" onClick={onReturnHome}>Voltar ao início <span aria-hidden="true">→</span></button>
             <button className="christmas-text-button christmas-edit-participant" type="button" onClick={() => setStage('form')}>Corrigir o e-mail</button>
           </div>
