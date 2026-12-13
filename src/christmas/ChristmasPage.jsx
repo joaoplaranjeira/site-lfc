@@ -898,7 +898,7 @@ function ExperienceComplete({ participation, session, campaign, onReturn }) {
         {lightNumber != null && <article ref={lightCardRef} className="christmas-prize-card">
           <div className="christmas-entry-number"><span>{entryNumber(participant, 'light') == null ? 'O TEU NÚMERO' : 'A TUA LUZ'}</span><strong>#{lightNumber.toLocaleString('pt-PT')}</strong></div>
           <div className="christmas-prize-participant"><strong>{participant.name || 'Leceiro'}</strong><span>{participant.email}</span></div>
-          <p>1.º PRÉMIO</p>
+          <p>{entryNumber(participant, 'light') == null ? 'SORTEIO' : 'SORTEIO DA LUZ'}</p>
           <h2>{lightPrize?.title}</h2>
           <small>O teu número dá-te acesso a este sorteio.</small>
           <button type="button" disabled={!cards} onClick={() => downloadCard('light')}>Descarregar cartão <span>↓</span></button>
@@ -906,7 +906,7 @@ function ExperienceComplete({ participation, session, campaign, onReturn }) {
         {starNumber != null && <article ref={starCardRef} className="christmas-prize-card">
           <div className="christmas-entry-number"><span>A TUA ESTRELA</span><strong>#{starNumber.toLocaleString('pt-PT')}</strong></div>
           <div className="christmas-prize-participant"><strong>{participant.name || 'Leceiro'}</strong><span>{participant.email}</span></div>
-          <p>2.º PRÉMIO</p>
+          <p>SORTEIO DA ESTRELA</p>
           <h2>{starPrize?.title}</h2>
           <small>A estrela que inseriste dá-te acesso a este sorteio.</small>
           <button type="button" disabled={!cards} onClick={() => downloadCard('star')}>Descarregar cartão <span>↓</span></button>
