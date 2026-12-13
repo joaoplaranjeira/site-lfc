@@ -103,6 +103,7 @@ const errorMessages = {
   PARTICIPANT_LIMIT_REACHED: 'Foi atingido o limite de participações.',
   EMAIL_ALREADY_REGISTERED: 'Já existe uma participação com este e-mail. Podes retomá-la no navegador onde começaste, se ainda tiveres a sessão guardada.',
   EMAIL_INVALID: 'Introduz um endereço de e-mail válido.',
+  EMAIL_PLUS_ALIAS_NOT_ALLOWED: 'Usa o teu e-mail principal, sem + na parte antes do @.',
   STEP_OUT_OF_ORDER: 'Ainda há um passo por concluir.',
   STEP_NOT_FOUND: 'Esta fase não está disponível na tua participação.',
   REQUIRED_STEPS_INCOMPLETE: 'Conclui todos os passos obrigatórios.',
