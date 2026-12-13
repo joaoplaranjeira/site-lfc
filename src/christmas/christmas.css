@@ -350,13 +350,13 @@ body[data-design-mode="christmas"] { overflow: hidden; }
 
 .christmas-journey-intro { position: relative; display: grid; min-height: 100%; grid-template-columns: minmax(0, .9fr) minmax(420px, .8fr); align-items: center; gap: clamp(60px, 9vw, 150px); padding: 130px max(5vw, calc((100vw - 1440px) / 2)) 105px; overflow: hidden; isolation: isolate; background: radial-gradient(circle at 76% 46%, rgba(5,107,87,.28), transparent 34%), linear-gradient(118deg, #020b10 0%, #041c1a 58%, #02090e 100%); }
 .christmas-journey-intro::before { position: absolute; z-index: -1; inset: 0; content: ''; opacity: .16; background-image: radial-gradient(rgba(255,255,255,.6) .55px, transparent .7px); background-size: 7px 7px; mask-image: linear-gradient(to bottom, black, transparent 82%); }
-.christmas-journey-intro-copy { position: relative; z-index: 6; max-width: 690px; }
+.christmas-journey-intro-copy { position: relative; z-index: 6; align-self: start; max-width: 690px; }
 .christmas-journey-intro-copy .christmas-season-script { top: -32px; right: 0; }
 .christmas-journey-intro-copy h1 { margin: 0; color: #fff; font-size: clamp(4.1rem, 6.7vw, 7.2rem); font-weight: 900; line-height: .82; letter-spacing: -.075em; }
 .christmas-journey-intro-copy h1 em { color: var(--christmas-gold); font-family: 'Cormorant Garamond', Georgia, serif; font-size: .52em; font-weight: 600; letter-spacing: -.025em; white-space: nowrap; }
 .christmas-journey-intro-copy > p:not(.christmas-kicker, .christmas-season-script, .christmas-demo-note) { max-width: 580px; margin: 30px 0; color: rgba(255,255,255,.65); font-size: 14px; line-height: 1.8; }
 .christmas-journey-intro-copy .christmas-demo-note { margin-top: 18px; }
-.christmas-resume-button { margin-top: 1.25rem; }
+.christmas-intro-action { margin-top: 1.25rem; }
 .christmas-draw-mode-toggle { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 0; border: 0; color: rgba(232,197,117,.68); font-size: 8px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; background: transparent; cursor: pointer; }
 .christmas-draw-mode-toggle:hover { color: var(--christmas-gold); }
 .christmas-draw-mode-toggle span { font-size: 13px; }

@@ -817,7 +817,10 @@ function DrawResultsPage({ result, campaign, access, onReturn }) {
 }
 
 function JourneyIntro({ campaign, access, participation, result, resultError, onStart, onResults, canWrite }) {
-  const canContinue = Boolean(participation && (canWrite || participation.participantStatus === 'Finalized') && !result);
+  const finalized = participation?.participantStatus === 'Finalized';
+  const actionLabel = result ? 'Ver resultados do sorteio'
+    : finalized ? 'Ver a minha participação'
+      : participation ? 'Retomar a experiência' : 'Começar a experiência';
   return (
     <section className="christmas-journey-intro" id="inicio" aria-labelledby="journey-title">
       <FestiveDecor />
@@ -825,15 +828,13 @@ function JourneyIntro({ campaign, access, participation, result, resultError, on
         <p className="christmas-kicker"><span /> Natal 2026 · Leça Futebol Clube</p>
         <p className="christmas-season-script">Boas Festas</p>
         <h1 id="journey-title">ESTE NATAL,<br /><em>O LEÇA BRILHA CONTIGO.</em></h1>
-        {canContinue && <button className="christmas-primary-button christmas-resume-button" type="button" onClick={onStart}>
-          {participation.participantStatus === 'Finalized' ? 'Ver a minha participação' : 'Retomar a experiência'} <span aria-hidden="true">→</span>
+        {(result || canWrite || finalized) && <button className="christmas-primary-button christmas-intro-action" type="button" onClick={result ? onResults : onStart}>
+          {actionLabel} <span aria-hidden="true">→</span>
         </button>}
         <p>Cada leceiro deixa uma luz, leva uma memória e entrega um desejo ao universo leceiro. No final, a tua luz e a tua estrela dão-te duas oportunidades de ganhar.</p>
         {campaign.participationOpenAt && campaign.participationCloseAt && <p>Participações de {formatDate(campaign.participationOpenAt, campaign.timeZone)} a {formatDate(campaign.participationCloseAt, campaign.timeZone)}.</p>}
-        {canWrite && !participation && !result && <button className="christmas-primary-button" type="button" onClick={onStart}>Começar a experiência <span aria-hidden="true">→</span></button>}
         {!canWrite && !result && <p>{campaign.remaining === 0 && campaign.isParticipationOpen ? 'Limite de participações atingido.' : campaign.status === 'Open' ? 'As participações ainda não abriram.' : 'Participações encerradas. A aguardar publicação dos resultados.'}</p>}
         {resultError && <p role="status">{resultError}</p>}
-        {result && <button className="christmas-primary-button" type="button" onClick={onResults}>Ver resultados do sorteio <span>→</span></button>}
       </div>
       <div className="christmas-journey-map" aria-label="A experiência tem quatro passos">
         <article><Icon>01</Icon><div><h2>Acender</h2><p>Acende uma luz e recebe o teu primeiro número.</p></div></article>
@@ -1028,8 +1029,8 @@ export default function ChristmasPage() {
     : FOUNDATION_LIGHTS * lightCount / foundation;
   const completed = participation?.completedSteps ?? [];
   const finalized = participation?.participantStatus === 'Finalized';
-  const canWrite = Boolean(campaign?.isParticipationOpen &&
-    Date.now() >= Date.parse(campaign.participationOpenAt) && Date.now() < Date.parse(campaign.participationCloseAt));
+  // A API calcula este estado com o período da campanha e o relógio do servidor.
+  const canWrite = campaign?.isParticipationOpen === true;
   const canStart = canWrite && (campaign.remaining !== 0 || Boolean(pending));
   const canEnterSlide = canStart || Boolean(participation && (canWrite || finalized));
   const maxAccessibleSlide = finalized ? 4 : completed.includes('postcard') ? 3 : completed.includes('light') ? 2 : canEnterSlide ? 1 : 0;
