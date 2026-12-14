@@ -129,8 +129,9 @@
           <fieldset class="pt-5 border-t border-gray-200">
             <legend class="text-lg font-bold text-gray-900 mb-4">Fotografia</legend>
             <label for="athletePhoto" class="block text-sm font-semibold text-gray-700 mb-1 required-label">Fotografia do atleta</label>
-            <input id="athletePhoto" type="file" accept="image/jpeg,image/png,image/webp" required aria-describedby="photo-help" class="block w-full text-sm text-gray-700" />
+            <input id="athletePhoto" type="file" accept="image/jpeg,image/png,image/webp" required aria-describedby="photo-help photo-error" class="block w-full text-sm text-gray-700" />
             <p id="photo-help" class="text-sm text-gray-600 mt-2">Anexa um ficheiro JPEG, PNG ou WebP até 10 MB, com o rosto e os ombros centrados e sem acessórios que cubram o rosto.</p>
+            <p id="photo-error" role="alert" class="hidden mt-2 text-sm text-red-700"></p>
           </fieldset>
 
           <fieldset class="registration-consents pt-5 border-t border-gray-200">

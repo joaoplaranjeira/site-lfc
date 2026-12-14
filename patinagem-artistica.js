@@ -61,13 +61,15 @@
   function readPhoto(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onerror = () => reject(new Error('Não foi possível ler a fotografia selecionada.'));
-      reader.onload = () => resolve({
-        type: 2,
-        fileName: file.name,
-        mimeType: file.type,
-        contentBase64: reader.result.split(',')[1]
-      });
+      reader.onerror = reader.onabort = () => reject(reader.error);
+      reader.onload = () => {
+        const contentBase64 = typeof reader.result === 'string' ? reader.result.split(',')[1] : '';
+        if (!contentBase64) {
+          reject(new Error('Fotografia sem conteúdo.'));
+          return;
+        }
+        resolve({ type: 2, fileName: file.name, mimeType: file.type, contentBase64 });
+      };
       reader.readAsDataURL(file);
     });
   }
@@ -124,6 +126,7 @@
     const closeButton = byId('close-otp-modal');
     const backButton = byId('back-to-registration');
     const photo = byId('athletePhoto');
+    let preparedPhoto;
     let submission;
     let sportId;
 
@@ -143,8 +146,17 @@
       postalCode.value = digits.length > 4 ? digits.slice(0, 4) + '-' + digits.slice(4) : digits;
     });
 
+    function showPhotoError(message) {
+      showMessage('photo-error', message);
+      if (message) photo.setAttribute('aria-invalid', 'true');
+      else photo.removeAttribute('aria-invalid');
+    }
+
     photo.addEventListener('change', () => {
-      photo.setCustomValidity(photoError(photo.files[0]));
+      preparedPhoto = null;
+      const error = photoError(photo.files[0]);
+      photo.setCustomValidity(error);
+      showPhotoError(error);
       photo.reportValidity();
     });
 
@@ -171,7 +183,9 @@
         input.setCustomValidity(input.value.trim() ? '' : 'Preenche este campo.');
       });
       const file = photo.files[0];
-      photo.setCustomValidity(photoError(file));
+      const validationError = photoError(file);
+      photo.setCustomValidity(validationError);
+      showPhotoError(validationError);
       if (!form.reportValidity()) return;
 
       const data = registrationData(form, sportId);
@@ -179,9 +193,19 @@
       requestButton.disabled = true;
       requestButton.textContent = 'A enviar…';
       form.inert = true;
+      let focusPhoto = false;
       try {
+        if (preparedPhoto?.file !== file) {
+          try {
+            preparedPhoto = { file, attachment: await readPhoto(file) };
+          } catch {
+            showPhotoError('Não foi possível ler a fotografia selecionada. Seleciona-a novamente ou escolhe outro ficheiro.');
+            focusPhoto = true;
+            return;
+          }
+        }
         await request('/public/athlete-registration/request-otp', { email: data.email, recipientName: data.fullName });
-        submission = { data, file };
+        submission = { data, attachment: preparedPhoto.attachment };
         byId('otp-info').textContent = 'Enviámos um código de 6 dígitos para ' + data.email + '.';
         showMessage('step2-error', '');
         dialog.showModal();
@@ -191,6 +215,7 @@
         form.inert = false;
         requestButton.disabled = false;
         requestButton.textContent = 'Pedir código de confirmação';
+        if (focusPhoto) photo.focus();
       }
     });
 
@@ -205,9 +230,10 @@
           ...submission.data,
           otpEmail: submission.data.email,
           otp: value('otpCode'),
-          documents: [await readPhoto(submission.file)]
+          documents: [submission.attachment]
         });
         form.reset();
+        preparedPhoto = null;
         form.classList.add('hidden');
         dialog.close();
         const success = byId('registration-success');
