@@ -121,6 +121,9 @@ function renderReconstructionPage() {
   reconstructionData.phases.forEach((phase, phaseIndex) => {
     const phaseProgress = calculatePhaseProgress(phase.tasks);
     const phaseBudget = calculatePhaseBudget(phase.tasks);
+    const phaseBudgetColors = phase.color === 'orange'
+      ? 'bg-orange-100 text-orange-700'
+      : `bg-${phase.color}-700 text-white`;
     
     const phaseHTML = `
       <div class="mb-8">
@@ -164,7 +167,7 @@ function renderReconstructionPage() {
           }).join('')}
         </div>
         
-        <div class="mt-4 p-4 bg-${phase.color}-700 text-white rounded-lg text-center">
+        <div class="mt-4 p-4 ${phaseBudgetColors} rounded-lg text-center">
           <span class="text-lg font-bold">Total do ano: ${formatCurrency(phaseBudget)}€*</span>
         </div>
       </div>
