@@ -99,6 +99,12 @@ function getProgressColor(progress) {
   return 'gray';
 }
 
+function getProgressFillClass(progress) {
+  if (progress === 100) return 'bg-emerald-700';
+  if (progress > 0) return 'bg-orange-600';
+  return '';
+}
+
 // Render the reconstruction page
 function renderReconstructionPage() {
   // Update total progress
@@ -137,7 +143,7 @@ function renderReconstructionPage() {
             <span class="text-xl font-bold text-${phase.color}-700">${phaseProgress}%</span>
           </div>
           <div class="w-full bg-gray-200 rounded-full h-4 overflow-hidden mb-4">
-            <div class="bg-${phase.color}-600 h-4 rounded-full transition-all" style="width: ${phaseProgress}%"></div>
+            <div class="${getProgressFillClass(phaseProgress)} h-4 rounded-full transition-all" style="width: ${phaseProgress}%"></div>
           </div>
         </div>
         
@@ -158,7 +164,7 @@ function renderReconstructionPage() {
                 </div>
                 <div class="flex items-center gap-3 flex-shrink-0">
                   <div class="w-24 bg-gray-200 rounded-full h-2">
-                    <div class="bg-${progressColor}-600 h-2 rounded-full transition-all" style="width: ${task.progress}%"></div>
+                    <div class="${getProgressFillClass(task.progress)} h-2 rounded-full transition-all" style="width: ${task.progress}%"></div>
                   </div>
                   <span class="text-sm font-bold text-${progressColor}-700 w-12 text-right">${task.progress}%</span>
                 </div>
