@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import './christmas.css';
 
 import { raffleApi, raffleErrorMessage, readRaffleParticipant, readRaffleSession, saveRaffleParticipant, saveRaffleSession } from './raffleApi';
-import { POSTCARD_HEIGHT, POSTCARD_WIDTH, createPostcardPng, drawPostcard, preparePostcard } from './postcard';
+import { POSTCARD_HEIGHT, POSTCARD_SIGNATURE_LIMIT, POSTCARD_WIDTH, createPostcardPng, drawPostcard, preparePostcard } from './postcard';
 
 const FOUNDATION_LIGHTS = 1912;
 const MAX_LIGHTS = 2026;
@@ -51,9 +51,9 @@ function PrizeImage({ path, alt, access }) {
 }
 
 const CARD_THEMES = {
-  classic: { label: 'Clássico', className: 'is-classic', line: 'Há luzes que nunca se apagam.' },
-  football: { label: 'Futebol', className: 'is-football', line: 'Jogamos todos com o mesmo coração.' },
-  leca: { label: 'Leça da Palmeira', className: 'is-leca', line: 'Da nossa terra para o mundo.' }
+  chocolate: { label: 'Casa de Chocolate', className: 'is-chocolate' },
+  stadium: { label: 'Estádio', className: 'is-stadium' },
+  emblem: { label: 'Símbolo do Leça', className: 'is-emblem' }
 };
 
 function seededRandom(seed) {
@@ -560,16 +560,15 @@ async function downloadRenderedElement(element, filename) {
 
 function PostcardStudio({ participant, onDownload, completed, busy, canWrite, error }) {
   const postcardRef = useRef(null);
-  const [theme, setTheme] = useState('classic');
+  const [theme, setTheme] = useState('chocolate');
   const [draftSignature, setSignature] = useState(null);
   const configuration = participant.steps?.find((step) => step.key === 'postcard')?.configuration;
   const signatureField = configuration ? configuration.field : 'signature';
-  const signatureLimit = Math.min(42, configuration?.maxLength ?? 42);
+  const signatureLimit = Math.min(POSTCARD_SIGNATURE_LIMIT, configuration?.maxLength ?? POSTCARD_SIGNATURE_LIMIT);
   const savedSignature = participant.progress?.steps?.postcard?.data?.[signatureField];
   const signature = draftSignature ?? savedSignature ?? (participant.name || '').slice(0, signatureLimit);
-  const selected = CARD_THEMES[theme];
   const [notice, setNotice] = useState('');
-  const [logo, setLogo] = useState(null);
+  const [postcardImages, setPostcardImages] = useState(null);
   const [assetError, setAssetError] = useState(false);
   const [assetRetry, setAssetRetry] = useState(0);
   const [pendingSignature, setPendingSignature] = useState(null);
@@ -580,8 +579,8 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
 
   useEffect(() => {
     let active = true;
-    preparePostcard().then((image) => {
-      if (active) setLogo(image);
+    preparePostcard().then((images) => {
+      if (active) setPostcardImages(images);
     }).catch(() => {
       if (active) setAssetError(true);
     });
@@ -592,7 +591,7 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
   const pngUrl = png?.theme === theme && png.signature === printedSignature ? png.url : null;
   const canSave = completed || (canWrite && Boolean(signature.trim()));
   useEffect(() => {
-    if (!logo) return undefined;
+    if (!postcardImages) return undefined;
     let active = true;
     let url;
     setPng(null);
@@ -600,7 +599,7 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
     async function prepareImage() {
       try {
         const canvas = postcardRef.current;
-        drawPostcard(canvas, { theme, line: selected.line, signature: printedSignature, logo });
+        drawPostcard(canvas, { theme, signature: printedSignature, images: postcardImages });
         const blob = await createPostcardPng(canvas);
         if (!active) return;
         url = URL.createObjectURL(blob);
@@ -614,7 +613,7 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [theme, selected, printedSignature, logo, pngRetry]);
+  }, [theme, printedSignature, postcardImages, pngRetry]);
 
   async function registerDownload(downloadedSignature) {
     setPendingSignature(downloadedSignature);
@@ -657,8 +656,8 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
               </div>
             </fieldset>
             <label>Assinatura do postal
-              <input maxLength={signatureLimit} value={signature} onChange={(event) => setSignature(event.target.value)} />
-              <small>{signature.length}/{signatureLimit} caracteres</small>
+              <input maxLength={signatureLimit} value={signature} aria-describedby="postcard-signature-length" onChange={(event) => setSignature(event.target.value)} />
+              <small id="postcard-signature-length">{signature.length}/{signatureLimit} caracteres</small>
             </label>
             <div className="christmas-postcard-actions">
               {pngUrl && !busy && canSave ? (
@@ -683,7 +682,7 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
         </div>
         <div className="christmas-postcard-frame">
           <canvas ref={postcardRef} className="christmas-postcard" width={POSTCARD_WIDTH} height={POSTCARD_HEIGHT}
-            role="img" aria-label={`Postal do Leça Futebol Clube. Feliz Natal e um bom ano 2027. São os votos de ${printedSignature}.`} />
+            role="img" aria-label={`Postal de Natal do Leça Futebol Clube, modelo ${CARD_THEMES[theme].label}. São os votos de ${printedSignature}.`} />
         </div>
       </div>
     </section>

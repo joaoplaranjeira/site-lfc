@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Poppins:wght@400;500;600;700;800;900&display=swap');
+@import './postcard-font.css';
 
 :root {
   --christmas-night: #020b10;
@@ -156,9 +157,10 @@ body[data-design-mode="christmas"] #root { display: block; }
 .christmas-theme-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 12px; }
 .christmas-theme-options button { padding: 8px; border: 1px solid rgba(255,255,255,.12); border-radius: 3px; color: rgba(255,255,255,.58); text-align: left; background: rgba(255,255,255,.035); cursor: pointer; }
 .christmas-theme-options button.is-active { border-color: var(--christmas-gold); color: #fff; box-shadow: 0 0 0 1px rgba(232,197,117,.45); }
-.theme-swatch { display: block; height: 48px; margin-bottom: 8px; border-radius: 2px; background: linear-gradient(135deg, #031b17, #08715b); }
-.theme-swatch.is-football { background: repeating-linear-gradient(90deg, #043c2f 0 12px, #06271f 12px 24px); }
-.theme-swatch.is-leca { background: linear-gradient(#071f2b 0 57%, #0d716a 58% 65%, #07191c 66%); }
+.theme-swatch { display: block; height: 70px; margin-bottom: 8px; border-radius: 2px; background-position: center 22%; background-size: cover; }
+.theme-swatch.is-chocolate { background-image: url('/images/christmas/casa-de-chocolate.png'); }
+.theme-swatch.is-stadium { background-image: url('/images/christmas/estadio-snow-globe.png'); }
+.theme-swatch.is-emblem { background-image: url('/images/christmas/simbolo-leca.png'); }
 .christmas-theme-options strong { padding-left: 2px; font-size: 9px; }
 .christmas-controls input,
 .christmas-panel form > label input {
@@ -199,7 +201,7 @@ body[data-design-mode="christmas"] #root { display: block; }
 .christmas-form-notice { min-height: 1em; margin: -20px 0 0; color: var(--christmas-mint); font-size: 11px; }
 .christmas-postcard-frame { position: relative; display: grid; min-height: 690px; place-items: center; padding: 44px; border-left: 1px solid rgba(232,197,117,.13); background: radial-gradient(circle at 50% 45%, rgba(5,107,87,.2), transparent 40%), #020d0b; box-shadow: inset 0 0 70px rgba(0,0,0,.28); }
 .christmas-postcard-frame::before { position: absolute; inset: 20px; border: 1px solid rgba(232,197,117,.13); content: ''; }
-.christmas-postcard { position: relative; display: block; width: min(100%, 430px); height: auto; aspect-ratio: 4 / 5; background: #071f19; box-shadow: 0 30px 65px rgba(14,38,30,.24); }
+.christmas-postcard { position: relative; display: block; width: min(100%, 430px); height: auto; aspect-ratio: 1754 / 2480; background: #f5efdf; box-shadow: 0 30px 65px rgba(14,38,30,.24); }
 
 .christmas-wishes { display: grid; grid-template-columns: .72fr 1.28fr; min-height: 760px; background: #03120f; }
 .christmas-wish-intro { padding: 120px max(6vw, calc((100vw - 1320px) / 2)) 100px; padding-right: 6vw; }
