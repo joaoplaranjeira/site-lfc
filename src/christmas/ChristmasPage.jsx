@@ -617,18 +617,22 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
 
   async function registerDownload(downloadedSignature) {
     setPendingSignature(downloadedSignature);
+    setNotice('');
     const data = signatureField ? { [signatureField]: downloadedSignature } : {};
     if (await onDownload(data)) {
       setPendingSignature(null);
       setOpenedSignature(null);
       setNotice('Postal registado. Já podes avançar.');
-    } else {
-      setNotice('Tenta registar a descarga novamente para avançar.');
     }
   }
 
   function onPngDownload(event) {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!completed && window.matchMedia('(any-pointer: coarse)').matches) {
+      // O gestor de descargas pode suspender a página. O registo é feito no regresso.
+      setOpenedSignature(printedSignature);
+      return;
+    }
     // O navegador abre a ligação de download antes de a interface mudar de estado.
     window.setTimeout(() => {
       if (completed) setNotice('Se o download não abrir, usa «Abrir imagem» para guardar o postal.');
@@ -666,8 +670,8 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
                 <button className="christmas-primary-button" type="button" disabled>{busy ? 'A registar a descarga…' : 'Descarregar postal em PNG'} <span aria-hidden="true">↓</span></button>
               )}
               {pngUrl && <a className="christmas-text-button christmas-postcard-preview" href={pngUrl} target="_blank" rel="noopener" onClick={() => setOpenedSignature(canSave && !completed ? printedSignature : null)}>Abrir imagem</a>}
-              {openedSignature && !completed && !pendingSignature && canSave && !busy && <button className="christmas-text-button" type="button" onClick={() => registerDownload(openedSignature)}>Já guardei a imagem</button>}
-              {openedSignature && !completed && !pendingSignature && <p className="christmas-postcard-save-tip">Guarda o PNG no navegador e volta aqui para confirmar.</p>}
+              {openedSignature && !completed && !pendingSignature && canWrite && !busy && <button className="christmas-primary-button" type="button" onClick={() => registerDownload(openedSignature)}>Já guardei o postal <span aria-hidden="true">✓</span></button>}
+              {openedSignature && !completed && !pendingSignature && <p className="christmas-postcard-save-tip">Se o PNG não aparecer nas descargas, usa «Abrir imagem» para o guardar. Depois, confirma aqui.</p>}
             </div>
             {assetError && <button className="christmas-text-button" type="button" onClick={() => {
               setAssetError(false);
@@ -675,7 +679,7 @@ function PostcardStudio({ participant, onDownload, completed, busy, canWrite, er
             }}>Voltar a preparar a imagem</button>}
             {pngError && <button className="christmas-text-button" type="button" onClick={() => setPngRetry((value) => value + 1)}>Voltar a gerar o PNG</button>}
             {!assetError && !pngError && !pngUrl && <p className="christmas-form-notice" role="status">A preparar o postal…</p>}
-            {!completed && pendingSignature && !busy && canWrite && <button className="christmas-text-button" type="button" onClick={() => registerDownload(pendingSignature)}>Tentar registar novamente</button>}
+            {!completed && pendingSignature && !busy && canWrite && <button className="christmas-primary-button" type="button" onClick={() => registerDownload(pendingSignature)}>Tentar registar novamente</button>}
             <p className="christmas-form-notice" role="status">{notice}</p>
             {error && <p className="christmas-form-notice" role="alert">{error}</p>}
           </div>
