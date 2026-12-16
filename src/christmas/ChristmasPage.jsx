@@ -829,7 +829,6 @@ function JourneyIntro({ campaign, access, participation, result, resultError, on
       <FestiveDecor />
       <div className="christmas-journey-intro-copy">
         <p className="christmas-kicker"><span /> Natal 2026 · Leça Futebol Clube</p>
-        <p className="christmas-season-script">Boas Festas</p>
         <h1 id="journey-title">ESTE NATAL,<br /><em>O LEÇA BRILHA CONTIGO.</em></h1>
         {(result || canWrite || finalized) && <button className="christmas-primary-button christmas-intro-action" type="button" onClick={result ? onResults : onStart}>
           {actionLabel} <span aria-hidden="true">→</span>
@@ -841,7 +840,7 @@ function JourneyIntro({ campaign, access, participation, result, resultError, on
       </div>
       <div className="christmas-journey-map" aria-label="A experiência tem quatro passos">
         <article><Icon>01</Icon><div><h2>Acender</h2><p>Acende uma luz e recebe o teu primeiro número.</p></div></article>
-        <article><Icon>02</Icon><div><h2>Personalizar</h2><p>Cria o teu cartão de Boas Festas e descarrega-o para partilhar.</p></div></article>
+        <article><Icon>02</Icon><div><h2>Personalizar</h2><p>Cria o teu postal de Natal e descarrega-o para partilhar.</p></div></article>
         <article><Icon>03</Icon><div><h2>Desejar</h2><p>Entrega um desejo e recebe o número da tua estrela.</p></div></article>
         <article><Icon>04</Icon><div><h2>Premiar</h2><p>{campaign.scheduledDrawAt ? `Extração prevista para ${formatDate(campaign.scheduledDrawAt, campaign.timeZone)}.` : 'Os números das participações finalizadas entram no sorteio.'}</p>{campaign.prizes.map((prize) => <div className="christmas-raffle-prize" key={prize.id}><PrizeImage path={prize.imageUrl} alt={prize.imageAltText} access={access} /><p>{prize.title}</p></div>)}</div></article>
       </div>
@@ -1372,7 +1371,6 @@ export default function ChristmasPage() {
         </div>
         <div className="christmas-hero-copy">
           <p className="christmas-kicker"><span /> Natal 2026 · Leça Futebol Clube</p>
-          <p className="christmas-season-script">Boas Festas</p>
           <h1 id="christmas-title">ACENDE<br />A LUZ <em>DO LEÇA</em></h1>
           <p>Há coisas que não se embrulham. Sentem-se. Este Natal, cada leceiro acende uma parte de nós.</p>
           <div className="christmas-hero-actions">
