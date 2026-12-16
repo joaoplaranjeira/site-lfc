@@ -32,7 +32,7 @@ const reconstructionData = {
       icon: "fa-dumbbell",
       color: "gray",
       tasks: [
-        { name: "Colocação de bancada", budget: 80000, progress: 0, link: "https://www.unigo.pt/results/1063e54a-2e19-49eb-b80c-b4ae9dbc1cfe" },
+        { name: "Colocação de bancada", budget: 80000, progress: 0 },
         { name: "Uniformização do piso fora da quadra", budget: 15670, progress: 0, link: "https://www.unigo.pt/results/9c8b30e0-1ca5-467a-80db-0f3378f7b392" },
         { name: "Construção de auditório", budget: 35000, progress: 0 }
       ]
