@@ -1381,7 +1381,6 @@ export default function ChristmasPage() {
         <div className="christmas-counter christmas-village-counter" aria-live="polite">
           <span>{lightCount >= fullyLit ? 'LFC totalmente iluminado' : milestone ? 'A iluminar o LFC' : 'Luzes acesas'}</span>
           <strong>{lightCount.toLocaleString('pt-PT')}</strong>
-          {!!decorativeLights && <small>{participationLights.toLocaleString('pt-PT')} de participação · {decorativeLights.toLocaleString('pt-PT')} decorativas</small>}
           <small>{lightCount >= fullyLit
             ? 'O Leça brilha por inteiro'
             : milestone
